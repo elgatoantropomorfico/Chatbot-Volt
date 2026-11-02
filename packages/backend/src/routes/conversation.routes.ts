@@ -39,8 +39,8 @@ export async function conversationRoutes(app: FastifyInstance) {
   app.get('/', async (request: FastifyRequest, reply: FastifyReply) => {
     const user = request.user;
     const query = request.query as { status?: string; page?: string; limit?: string; archived?: string };
-    const page = parseInt(query.page || '1');
-    const limit = parseInt(query.limit || '20');
+    const page = Math.max(1, parseInt(query.page || '1') || 1);
+    const limit = Math.min(1000, Math.max(1, parseInt(query.limit || '20') || 20));
     const skip = (page - 1) * limit;
 
     const where: any = { ...getTenantFilter(user) };
@@ -282,11 +282,10 @@ export async function conversationRoutes(app: FastifyInstance) {
     return reply.send({ conversation: updated, aiEnabled: enabled });
   });
 
-  // Reset conversation context (clear summary + delete all messages so AI truly starts fresh)
+  // Reset conversation context: la IA arranca de cero, el historial del chat se conserva
   app.post('/:id/reset-context', async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
     const conversation = await prisma.conversation.findUnique({
       where: { id: request.params.id },
-      include: { _count: { select: { messages: true } } },
     });
 
     if (!conversation) return reply.status(404).send({ error: 'Conversation not found' });
@@ -296,17 +295,12 @@ export async function conversationRoutes(app: FastifyInstance) {
       return reply.status(403).send({ error: 'Forbidden' });
     }
 
-    // Delete all messages and clear summary — bot starts from zero
-    const deleted = await prisma.message.deleteMany({
-      where: { conversationId: request.params.id },
-    });
-
     await prisma.conversation.update({
       where: { id: request.params.id },
-      data: { summary: null },
+      data: { summary: null, contextResetAt: new Date() },
     });
 
-    return reply.send({ message: `Context reset: ${deleted.count} messages cleared, summary removed` });
+    return reply.send({ message: 'Context reset: summary removed, history kept' });
   });
 
   // Poll messages since timestamp (for real-time refresh)

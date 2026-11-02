@@ -32,11 +32,16 @@ export class OpenAIService {
     const botSettings = await prisma.botSettings.findUnique({ where: { tenantId } });
     const maxMessages = botSettings?.maxContextMessages || 15;
 
+    const resetRow = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: { contextResetAt: true },
+    });
     const conversation = await prisma.conversation.findUnique({
       where: { id: conversationId },
       include: {
         lead: true,
         messages: {
+          where: resetRow?.contextResetAt ? { createdAt: { gt: resetRow.contextResetAt } } : undefined,
           orderBy: { createdAt: 'desc' },
           take: maxMessages,
         },
@@ -551,8 +556,15 @@ REGLAS:
   }
 
   static async generateSummary(conversationId: string): Promise<string> {
+    const conv = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: { contextResetAt: true },
+    });
     const messages = await prisma.message.findMany({
-      where: { conversationId },
+      where: {
+        conversationId,
+        ...(conv?.contextResetAt ? { createdAt: { gt: conv.contextResetAt } } : {}),
+      },
       orderBy: { createdAt: 'asc' },
       take: 30,
     });

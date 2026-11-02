@@ -137,8 +137,15 @@ export class BookingAgentService {
   }
 
   private static async loadHistory(conversationId: string, limit: number) {
+    const conv = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: { contextResetAt: true },
+    });
     const rows = await prisma.message.findMany({
-      where: { conversationId },
+      where: {
+        conversationId,
+        ...(conv?.contextResetAt ? { createdAt: { gt: conv.contextResetAt } } : {}),
+      },
       orderBy: { createdAt: 'desc' },
       take: limit,
       select: { direction: true, text: true },

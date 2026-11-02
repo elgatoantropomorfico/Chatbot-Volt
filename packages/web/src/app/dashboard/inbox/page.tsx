@@ -11,6 +11,7 @@ import styles from './page.module.css';
 type ConversationStatus = 'open' | 'pending_human' | 'closed';
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
+const LIST_PAGE_SIZE = 50;
 const ACTIVE_APPT_STATUSES = new Set([
   'pendiente_datos',
   'pendiente_pago',
@@ -60,6 +61,10 @@ export default function InboxPage() {
   const [activeAppts, setActiveAppts] = useState<any[]>([]);
   const [apptsLoading, setApptsLoading] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
+  const [activeTotal, setActiveTotal] = useState(0);
+  const [archivedTotal, setArchivedTotal] = useState(0);
+  const listLimitRef = useRef(LIST_PAGE_SIZE);
+  const loadingMoreRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesWrapRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLFormElement>(null);
@@ -82,7 +87,19 @@ export default function InboxPage() {
     return source.filter((c: any) => c.status === filter);
   }, [allConversations, archivedConversations, showArchived, filter]);
 
-  const archivedCount = archivedConversations.length;
+  const archivedCount = Math.max(archivedTotal, archivedConversations.length);
+  const hasMoreConversations = showArchived
+    ? archivedConversations.length < archivedTotal
+    : allConversations.length < activeTotal;
+
+  function handleListScroll(e: React.UIEvent<HTMLDivElement>) {
+    const el = e.currentTarget;
+    if (!hasMoreConversations || loadingMoreRef.current) return;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight > 200) return;
+    loadingMoreRef.current = true;
+    listLimitRef.current += LIST_PAGE_SIZE;
+    fetchAll().finally(() => { loadingMoreRef.current = false; });
+  }
 
   // Fetch all conversations (both active + archived) once, then poll
   useEffect(() => {
@@ -121,12 +138,15 @@ export default function InboxPage() {
 
   async function fetchAll() {
     try {
+      const limit = String(listLimitRef.current);
       const [active, archived] = await Promise.all([
-        api.getConversations({}),
-        api.getConversations({ archived: 'true' }),
+        api.getConversations({ limit }),
+        api.getConversations({ archived: 'true', limit }),
       ]);
       setAllConversations(active.conversations);
       setArchivedConversations(archived.conversations);
+      setActiveTotal(active.total ?? active.conversations.length);
+      setArchivedTotal(archived.total ?? archived.conversations.length);
       setLoading(false);
     } catch (err) {
       console.error('Error loading conversations:', err);
@@ -240,7 +260,7 @@ export default function InboxPage() {
   }
 
   async function handleResetContext(conversationId: string) {
-    if (!confirm('¿Resetear el contexto de esta conversación? El bot va a "olvidar" el resumen acumulado y responder solo con los últimos mensajes.')) return;
+    if (!confirm('¿Resetear el contexto del bot en esta conversación? La IA va a arrancar de cero; el historial del chat se conserva.')) return;
     try {
       await api.resetConversationContext(conversationId);
       alert('Contexto reseteado. El bot va a responder con las guardrails actualizadas.');
@@ -401,7 +421,7 @@ export default function InboxPage() {
           </div>
         )}
 
-        <div className={styles.listItems}>
+        <div className={styles.listItems} onScroll={handleListScroll}>
           {!showArchived && archivedCount > 0 && (
             <div
               className={styles.archiveBanner}
@@ -452,6 +472,9 @@ export default function InboxPage() {
             </div>
             );
           })}
+          {!loading && hasMoreConversations && (
+            <div className={styles.listLoadMore}>Cargando más chats…</div>
+          )}
         </div>
       </div>
 
