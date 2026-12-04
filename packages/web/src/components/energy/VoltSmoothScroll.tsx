@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -10,6 +11,7 @@ gsap.registerPlugin(ScrollTrigger);
 
 export function VoltSmoothScroll({ children }: { children: ReactNode }) {
   const reduced = usePrefersReducedMotion();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (reduced) return;
@@ -20,6 +22,7 @@ export function VoltSmoothScroll({ children }: { children: ReactNode }) {
       touchMultiplier: 1.1,
     });
 
+    (window as unknown as { __voltLenis?: Lenis }).__voltLenis = lenis;
     lenis.on('scroll', ScrollTrigger.update);
 
     const ticker = (time: number) => {
@@ -30,9 +33,22 @@ export function VoltSmoothScroll({ children }: { children: ReactNode }) {
 
     return () => {
       gsap.ticker.remove(ticker);
+      delete (window as unknown as { __voltLenis?: Lenis }).__voltLenis;
       lenis.destroy();
     };
   }, [reduced]);
+
+  // Al cambiar de ruta: siempre arrancar arriba (Lenis + window)
+  useEffect(() => {
+    const lenis = (window as unknown as { __voltLenis?: Lenis }).__voltLenis;
+    if (lenis) {
+      lenis.scrollTo(0, { immediate: true });
+    } else {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    }
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [pathname]);
 
   return <>{children}</>;
 }

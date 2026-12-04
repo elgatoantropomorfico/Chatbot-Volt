@@ -2209,10 +2209,12 @@ a.ie-bento-card:hover {
   height: 100dvh;
   width: 100%;
   overflow: hidden;
-  padding: 96px 40px 28px;
+  padding: 100px 48px 32px;
   display: grid;
   grid-template-rows: auto 1fr auto;
-  gap: 8px;
+  gap: 12px;
+  max-width: 1180px;
+  margin: 0 auto;
   --field-hue: #a78bfa;
   --field-hue2: #e879f9;
 }
@@ -2242,7 +2244,9 @@ a.ie-bento-card:hover {
 .ie-field-intro {
   position: relative;
   z-index: 3;
-  max-width: 520px;
+  text-align: center;
+  max-width: 560px;
+  margin: 0 auto;
 }
 .ie-field-intro h1 {
   margin: 0;
@@ -2262,34 +2266,47 @@ a.ie-bento-card:hover {
   transition: background 0.5s ease;
 }
 
+.ie-field-body {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 32px 48px;
+  min-height: 0;
+  width: 100%;
+}
+
 .ie-field-arena {
   position: relative;
   z-index: 2;
-  width: min(520px, 86vw);
-  height: min(520px, 86vw);
-  max-height: 46vh;
-  margin: 0 auto;
+  width: min(440px, 100%);
+  height: min(440px, 52vh);
+  aspect-ratio: 1;
+  margin: 0 0 0 auto;
   display: grid;
   place-items: center;
+  justify-self: end;
 }
 .ie-field-core {
   position: relative;
   z-index: 3;
-  width: 88px;
-  height: 88px;
+  width: 92px;
+  height: 92px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.16);
   backdrop-filter: blur(12px);
   box-shadow: 0 0 48px color-mix(in srgb, var(--field-hue) 35%, transparent);
 }
-.ie-field-core strong {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: #fff;
+.ie-field-bolt {
+  display: block;
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--field-hue) 50%, transparent));
 }
 .ie-field-core-glow {
   position: absolute;
@@ -2394,42 +2411,32 @@ a.ie-bento-card:hover {
 .ie-field-detail {
   position: relative;
   z-index: 3;
-  display: grid;
-  grid-template-columns: 1.1fr 0.9fr;
-  gap: 20px;
-  align-items: stretch;
-  max-width: 980px;
+  align-self: center;
+  justify-self: start;
+  max-width: 420px;
   width: 100%;
-  margin: 0 auto;
-  padding: 18px 20px;
-  border-radius: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background:
-    linear-gradient(160deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015)),
-    color-mix(in srgb, var(--field-hue) 8%, rgba(8, 8, 12, 0.72));
-  backdrop-filter: blur(18px) saturate(1.15);
-  box-shadow:
-    0 22px 56px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  animation: ie-field-detail-in 0.45s ease;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  animation: ie-field-detail-in 0.4s ease;
 }
 @keyframes ie-field-detail-in {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
 }
 .ie-field-num {
-  position: absolute;
-  right: 18px;
-  top: 14px;
-  font-size: 42px;
+  display: block;
+  font-size: clamp(40px, 5vw, 56px);
   font-weight: 600;
   letter-spacing: -0.06em;
-  color: color-mix(in srgb, var(--field-hue) 55%, transparent);
+  color: color-mix(in srgb, var(--field-hue) 50%, transparent);
   line-height: 1;
-  pointer-events: none;
+  margin-bottom: 8px;
 }
 .ie-field-tag {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.16em;
@@ -2437,19 +2444,19 @@ a.ie-bento-card:hover {
   color: var(--field-hue2);
 }
 .ie-field-detail h2 {
-  margin: 0 0 8px;
+  margin: 0 0 10px;
   font-family: var(--font-ie);
   font-weight: 500;
-  font-size: clamp(24px, 3vw, 34px);
+  font-size: clamp(28px, 3.4vw, 40px);
   letter-spacing: -0.035em;
   color: #fff;
 }
 .ie-field-desc {
-  margin: 0 0 14px;
+  margin: 0 0 16px;
   color: var(--ie-muted);
-  font-size: 14px;
-  line-height: 1.5;
-  max-width: 42ch;
+  font-size: 15px;
+  line-height: 1.55;
+  max-width: 38ch;
 }
 .ie-field-points {
   list-style: none;
@@ -2463,54 +2470,10 @@ a.ie-bento-card:hover {
   padding: 7px 12px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(0, 0, 0, 0.28);
+  background: rgba(255, 255, 255, 0.03);
   font-size: 12px;
   color: rgba(255, 255, 255, 0.78);
 }
-.ie-field-scene {
-  display: grid;
-  place-items: center;
-  min-height: 140px;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(0, 0, 0, 0.35);
-  overflow: hidden;
-}
-.ie-scene { width: 100%; height: 150px; }
-.ie-scene-line {
-  stroke-dasharray: 420;
-  stroke-dashoffset: 420;
-  animation: ie-scene-draw 1.4s ease forwards;
-  filter: drop-shadow(0 0 8px var(--field-hue));
-}
-@keyframes ie-scene-draw {
-  to { stroke-dashoffset: 0; }
-}
-.ie-scene-halo {
-  stroke-width: 1.2;
-  opacity: 0.45;
-  animation: ie-scene-breathe 3s ease-in-out infinite;
-}
-@keyframes ie-scene-breathe {
-  50% { opacity: 0.75; }
-}
-.ie-scene-dot { filter: drop-shadow(0 0 8px currentColor); }
-.ie-scene--orbit .ie-scene-dot--a { animation: ie-scene-orbit 5s linear infinite; transform-origin: 160px 90px; }
-.ie-scene--orbit .ie-scene-dot--b { animation: ie-scene-orbit 7s linear infinite reverse; transform-origin: 160px 90px; }
-.ie-scene--orbit .ie-scene-dot--c { animation: ie-scene-orbit 6s linear infinite; transform-origin: 160px 90px; }
-@keyframes ie-scene-orbit {
-  to { transform: rotate(360deg); }
-}
-.ie-scene-block { animation: ie-scene-rise 0.7s ease both; }
-.ie-scene-block--2 { animation-delay: 0.12s; }
-@keyframes ie-scene-rise {
-  from { transform: translateY(12px); opacity: 0; }
-  to { transform: none; opacity: 1; }
-}
-.ie-scene-card { animation: ie-scene-rise 0.55s ease both; }
-.ie-scene-card--2 { animation-delay: 0.1s; }
-.ie-scene-card--3 { animation-delay: 0.2s; }
-.ie-scene-funnel { filter: drop-shadow(0 0 12px var(--field-hue)); }
 
 .ie-field-rail {
   position: absolute;
@@ -2585,26 +2548,36 @@ a.ie-bento-card:hover {
 @media (max-width: 980px) {
   .ie-field-stage {
     padding: 100px 18px 20px;
-    grid-template-rows: auto auto 1fr auto;
+    max-width: none;
+  }
+  .ie-field-body {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    align-content: center;
   }
   .ie-field-arena {
-    max-height: 38vh;
-    width: min(360px, 92vw);
-    height: min(360px, 92vw);
+    max-height: 34vh;
+    width: min(300px, 78vw);
+    height: min(300px, 34vh);
+    margin: 0 auto;
+    justify-self: center;
+    order: -1;
   }
-  .ie-field-node { --orbit: 128px; width: 56px; height: 56px; margin: -28px; }
-  .ie-field-node-face { width: 56px; height: 56px; }
+  .ie-field-node { --orbit: 118px; width: 52px; height: 52px; margin: -26px; }
+  .ie-field-node-face { width: 52px; height: 52px; }
   .ie-field-detail {
-    grid-template-columns: 1fr;
-    padding: 16px;
+    justify-self: center;
+    text-align: center;
+    max-width: 36rem;
   }
-  .ie-field-scene { min-height: 110px; }
+  .ie-field-points { justify-content: center; }
+  .ie-field-desc { margin-left: auto; margin-right: auto; }
   .ie-field-rail { left: 12px; }
   .ie-field-outro {
     position: relative;
     right: auto;
     bottom: auto;
-    justify-content: space-between;
+    justify-content: center;
     padding-top: 8px;
   }
   .ie-field-intro h1 { font-size: clamp(26px, 7vw, 34px); }

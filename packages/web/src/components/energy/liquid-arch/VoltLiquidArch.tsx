@@ -111,6 +111,8 @@ export function VoltLiquidArch({ params, staticPose = true, surgeApiRef }: Props
   const mats = useRef<THREE.ShaderMaterial[]>([]);
   const surgeT = useRef(-1); // -1 idle, else elapsed in surge
   const lastPulseAt = useRef(-999);
+  /** Local clock — wall-clock catch-up al volver a la pestaña rompe el undulation */
+  const localT = useRef(0);
 
   const geom = useMemo(
     () =>
@@ -191,13 +193,16 @@ export function VoltLiquidArch({ params, staticPose = true, surgeApiRef }: Props
     };
   }, [geom, filamentA, filamentB, surgeApiRef]);
 
-  useFrame((state, delta) => {
-    const t = state.clock.elapsedTime;
+  useFrame((_state, delta) => {
+    // Capear delta: al volver de background el browser suelta un frame enorme
+    const d = Math.min(Math.max(delta, 0), 1 / 28);
+    localT.current += d;
+    const t = localT.current;
 
     // Latigazo muy suave: curva más ancha, pico bajo
     let envelope = 0;
     if (surgeT.current >= 0) {
-      surgeT.current += delta;
+      surgeT.current += d;
       const u = Math.min(1, surgeT.current / SURGE_DURATION);
       // smootherstep-ish bell — menos “snap” que un sin puro
       const s = u * u * (3 - 2 * u);

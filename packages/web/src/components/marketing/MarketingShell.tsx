@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { Menu, PanelRightClose } from 'lucide-react';
 import Link from 'next/link';
 import {
@@ -11,9 +12,23 @@ import {
 } from './constants';
 import '@/styles/intelligent-energy.css';
 
+function ScrollToTopOnNav() {
+  const pathname = usePathname();
+  useEffect(() => {
+    const lenis = (window as unknown as { __voltLenis?: { scrollTo: (v: number, o?: object) => void } })
+      .__voltLenis;
+    if (lenis) lenis.scrollTo(0, { immediate: true });
+    else window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [pathname]);
+  return null;
+}
+
 export function MarketingShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="ie">
+      <ScrollToTopOnNav />
       <div className="ie-mesh" aria-hidden />
       <div className="ie-atmosphere" aria-hidden />
       <div className="ie-mesh-fade" aria-hidden />

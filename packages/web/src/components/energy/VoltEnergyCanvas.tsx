@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, type ReactNode } from 'react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { AdaptiveDpr, AdaptiveEvents, Preload } from '@react-three/drei';
 import * as THREE from 'three';
@@ -30,6 +30,7 @@ export function VoltEnergyCanvas({
   const reduced = usePrefersReducedMotion();
   const mobile = useIsMobileEnergy();
   const { ref, inView } = useInView(compact ? '80px' : '200px');
+  const [tabVisible, setTabVisible] = useState(true);
   // Hero mounts with the page — no late intersection gate
   const active = hero ? true : inView;
   const dpr: [number, number] = hero ? [1, 1.5] : compact || mobile ? [1, 1.35] : [1, 1.85];
@@ -37,6 +38,13 @@ export function VoltEnergyCanvas({
   const camPos: [number, number, number] =
     cameraPosition ?? (compact ? [0, 0.1, 3.6] : [0, 0.15, 5.2]);
   const fov = cameraFov ?? (compact ? 40 : 36);
+
+  useEffect(() => {
+    const onVis = () => setTabVisible(document.visibilityState === 'visible');
+    onVis();
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
 
   if (reduced) {
     return (
@@ -58,7 +66,7 @@ export function VoltEnergyCanvas({
       {active ? (
         <Canvas
           dpr={dpr}
-          frameloop="always"
+          frameloop={tabVisible ? 'always' : 'never'}
           gl={{
             antialias: !mobile && !compact,
             alpha: true,
@@ -68,10 +76,13 @@ export function VoltEnergyCanvas({
             toneMappingExposure: tone,
             outputColorSpace: THREE.SRGBColorSpace,
           }}
-          onCreated={({ gl }) => {
+          onCreated={({ gl, clock }) => {
             gl.setClearColor(0x000000, 0);
             gl.toneMapping = THREE.ACESFilmicToneMapping;
             gl.toneMappingExposure = tone;
+            // Evita saltos de elapsedTime al remontar / volver a visible
+            clock.stop();
+            clock.start();
           }}
           camera={{
             position: camPos,
