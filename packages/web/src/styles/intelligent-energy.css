@@ -2362,7 +2362,7 @@ a.ie-bento-card:hover {
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(10, 10, 14, 0.78);
   backdrop-filter: blur(14px);
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--node-hue, rgba(255, 255, 255, 0.8));
   transition:
     transform 0.35s ease,
     border-color 0.35s ease,
@@ -2370,16 +2370,10 @@ a.ie-bento-card:hover {
     background 0.35s ease;
 }
 .ie-field-node-face b {
-  font-size: 13px;
+  font-size: 15px;
+  font-weight: 700;
   letter-spacing: 0.04em;
   line-height: 1;
-}
-.ie-field-node-face small {
-  font-size: 8px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ie-dim);
-  margin-top: 3px;
 }
 .ie-field-node.is-on .ie-field-node-face {
   transform: scale(1.18);
@@ -2388,7 +2382,8 @@ a.ie-bento-card:hover {
   box-shadow:
     0 0 0 6px color-mix(in srgb, var(--field-hue) 18%, transparent),
     0 0 36px color-mix(in srgb, var(--field-hue) 45%, transparent);
-  color: #fff;
+  color: var(--node-hue, #fff);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--node-hue) 45%, transparent);
 }
 .ie-field-beam {
   position: absolute;
@@ -2421,11 +2416,19 @@ a.ie-bento-card:hover {
   background: transparent;
   box-shadow: none;
   backdrop-filter: none;
-  animation: ie-field-detail-in 0.4s ease;
+  transition: opacity 0.22s ease, transform 0.22s ease;
 }
 @keyframes ie-field-detail-in {
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
+}
+.ie-field-detail.is-out {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.ie-field-detail.is-in {
+  opacity: 1;
+  transform: translateY(0);
 }
 .ie-field-num {
   display: block;

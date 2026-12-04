@@ -92,8 +92,14 @@ function SectorField() {
   const root = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
+  const wheelGate = useRef(false);
+  const activeRef = useRef(0);
+  const scrollBounds = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
+  const detailSwapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [active, setActive] = useState(0);
-  const sector = SECTORS[active];
+  const [displayIndex, setDisplayIndex] = useState(0);
+  const [detailPhase, setDetailPhase] = useState<'in' | 'out'>('in');
+  const sector = SECTORS[displayIndex];
 
   const nodes = useMemo(
     () => SECTORS.map((s, i) => ({ ...s, i })),
@@ -123,9 +129,13 @@ function SectorField() {
           },
           anticipatePin: 1,
           invalidateOnRefresh: true,
+          onRefresh: (self) => {
+            scrollBounds.current = { start: self.start, end: self.end };
+          },
           onUpdate: (self) => {
             const steps = total - 1;
             const i = Math.min(total - 1, Math.max(0, Math.round(self.progress * steps)));
+            activeRef.current = i;
             setActive((prev) => (prev === i ? prev : i));
           },
         },
@@ -150,6 +160,33 @@ function SectorField() {
     }, root);
 
     return () => ctx.revert();
+  }, [reduced]);
+
+  useEffect(() => {
+    if (reduced) return;
+    const onWheel = (ev: WheelEvent) => {
+      if (!root.current) return;
+      const { start, end } = scrollBounds.current;
+      const y = window.scrollY;
+      const inside = y >= start - 4 && y <= end + 4;
+      if (!inside) return;
+      if (wheelGate.current) {
+        ev.preventDefault();
+        return;
+      }
+      const dir = Math.sign(ev.deltaY);
+      if (dir === 0) return;
+      const next = Math.min(SECTORS.length - 1, Math.max(0, activeRef.current + dir));
+      if (next === activeRef.current) return;
+      ev.preventDefault();
+      wheelGate.current = true;
+      jumpTo(next);
+      window.setTimeout(() => {
+        wheelGate.current = false;
+      }, 360);
+    };
+    window.addEventListener('wheel', onWheel, { passive: false });
+    return () => window.removeEventListener('wheel', onWheel);
   }, [reduced]);
 
   useEffect(() => {
@@ -180,6 +217,19 @@ function SectorField() {
     if (lenis) lenis.scrollTo(y, { immediate: false });
     else window.scrollTo({ top: y, behavior: 'smooth' });
   };
+
+  useEffect(() => {
+    if (active === displayIndex) return;
+    setDetailPhase('out');
+    if (detailSwapTimer.current) clearTimeout(detailSwapTimer.current);
+    detailSwapTimer.current = setTimeout(() => {
+      setDisplayIndex(active);
+      setDetailPhase('in');
+    }, 120);
+    return () => {
+      if (detailSwapTimer.current) clearTimeout(detailSwapTimer.current);
+    };
+  }, [active, displayIndex]);
 
   if (reduced) {
     return (
@@ -219,7 +269,7 @@ function SectorField() {
         </header>
 
         <div className="ie-field-body">
-          <div className="ie-field-detail" key={sector.id}>
+          <div className={`ie-field-detail ${detailPhase === 'out' ? 'is-out' : 'is-in'}`}>
             <span className="ie-field-num">{sector.num}</span>
             <p className="ie-field-tag">{sector.tag}</p>
             <h2>{sector.title}</h2>
@@ -245,14 +295,16 @@ function SectorField() {
                   key={n.id}
                   type="button"
                   className={`ie-field-node${n.i === active ? ' is-on' : ''}`}
-                  style={{ ['--a' as string]: `${(n.i / SECTORS.length) * 360}deg` }}
+                  style={{
+                    ['--a' as string]: `${(n.i / SECTORS.length) * 360}deg`,
+                    ['--node-hue' as string]: n.hue,
+                  }}
                   onClick={() => jumpTo(n.i)}
                   aria-label={n.title}
                   aria-current={n.i === active ? 'true' : undefined}
                 >
                   <span className="ie-field-node-face">
                     <b>{n.num}</b>
-                    <small>{n.tag}</small>
                   </span>
                 </button>
               ))}
