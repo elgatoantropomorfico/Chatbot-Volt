@@ -37,25 +37,15 @@ export default function IntegracionesMetaPage() {
         'Infraestructura segura y escalable.',
       ]}
       extraSection={
-        <section style={{ padding: '80px 24px' }}>
-          <div style={{ maxWidth: 720, margin: '0 auto', textAlign: 'center' }}>
-            <h2
-              style={{
-                fontSize: 28,
-                fontWeight: 800,
-                color: '#fff',
-                letterSpacing: '-0.03em',
-                marginBottom: 16,
-              }}
-            >
-              Potenciá tus canales
-            </h2>
-            <p style={{ fontSize: 16, lineHeight: 1.7, color: 'var(--color-text-secondary)' }}>
-              Convertí tus redes sociales y WhatsApp en verdaderos canales de venta, atención y
-              fidelización mediante procesos automatizados y experiencias diseñadas para maximizar
-              resultados.
-            </p>
-          </div>
+        <section style={{ padding: '40px 0', borderTop: '1px solid var(--ie-line-soft)', textAlign: 'center' }}>
+          <h2 className="ie-section-title" style={{ margin: '0 auto 12px', maxWidth: '16ch' }}>
+            Potenciá tus canales
+          </h2>
+          <p className="ie-section-sub" style={{ margin: '0 auto' }}>
+            Convertí tus redes sociales y WhatsApp en verdaderos canales de venta, atención y
+            fidelización mediante procesos automatizados y experiencias diseñadas para maximizar
+            resultados.
+          </p>
         </section>
       }
       ctaFinal={{

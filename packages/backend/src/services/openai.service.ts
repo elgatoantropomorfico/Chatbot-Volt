@@ -191,6 +191,32 @@ export class OpenAIService {
       }
     }
 
+    // ============================================
+    // WEB CONTEXT (Unibera sync) — referencia informativa
+    // ============================================
+    try {
+      const webCtx = await prisma.tenantWebContext.findUnique({ where: { tenantId } });
+      if (webCtx?.enabled && webCtx.webContextMarkdown) {
+        const syncedLabel = webCtx.lastSyncedAt
+          ? webCtx.lastSyncedAt.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })
+          : 'sin fecha';
+        systemPrompt += `\n\n--- CONOCIMIENTO WEB (referencia, actualizado ${syncedLabel}) ---
+Fuente: ${webCtx.sourceBaseUrl}
+
+REGLAS DE USO:
+1) Usá este bloque para INFORMAR sobre la institución, carreras, cursos, hub, vinculación, novedades, becas y documentos.
+2) Cuando el usuario pregunte por un tema concreto, pasá el link de la SECCIÓN específica o el PDF filtrado (no solo la home).
+3) Documentos: estatuto, decreto, reglamentos, calendario → https://www.unibera.edu.ar/institucional#documentos y el PDF si existe.
+4) Campus / Canvas / Quinttos / Biblioteca → https://www.unibera.edu.ar/mi-ibera (no inventes URLs externas).
+5) Para INSCRIBIR / CONFIRMAR programa de lead, SOLO usá la lista Zoho de programas inscribibles más abajo. La web es referencia; Zoho es la fuente de registro.
+6) No inventes PDFs, fechas ni programas que no aparezcan acá o en Zoho.
+
+${webCtx.webContextMarkdown}`;
+      }
+    } catch (err: any) {
+      console.warn('⚠️ web context inject skipped:', err?.message || err);
+    }
+
     // Inject active guardrails into the system prompt (skip woocommerce-scoped ones, they are injected by the worker)
     const guardrails = (botSettings as any).guardrailsJson as Array<{ id: string; label: string; prompt: string; enabled: boolean; scope?: string }> | null;
     let guardrailBlock = '';
@@ -507,9 +533,9 @@ Preguntá: "¿Me decís tu nombre completo para dejarte registrado/a?"
 
 Sos un asistente que ayuda a potenciales estudiantes. Cuando alguien pregunte por carreras, cursos, ofertas académicas, inscripciones, costos, fechas, modalidades o requisitos, ES un lead.
 
-🎓 PROGRAMAS QUE OFRECEMOS (SOLO estos, no inventes otros):
+🎓 PROGRAMAS INSCRIBIBLES (Zoho — ÚNICOS para registro; SOLO estos para confirmar offerInterest):
 ${programsList || '(sin programas configurados)'}
-(Si en el historial aparecen otros programas que no están en esta lista, no los ofrezcas: esta lista es la vigente.)
+(Podés INFORMAR con el CONOCIMIENTO WEB de arriba — carreras/cursos/docs con links — pero al CONFIRMAR inscripción / programa de interés usá EXCLUSIVAMENTE esta lista Zoho. Si preguntan por algo de la web que no está acá, informá con el link web y ofrecé los programas Zoho disponibles o derivá consulta.)
 ${picklistInfo.length > 0 ? '\n📊 OPCIONES DE CAMPOS:\n' + picklistInfo.join('\n') : ''}
 ${knownLines.length > 0 ? `\n✅ DATOS YA CONFIRMADOS:\n${knownLines.join('\n')}` : ''}
 ${capture.missing.length > 0 ? `\n⏳ DATOS QUE FALTAN (orden estricto — no saltees):\n${capture.missing.map((f, i) => `${i + 1}. ${f.label}`).join('\n')}` : ''}
@@ -522,14 +548,14 @@ ${nextStepBlock}
 🚫 NO pidas nombre/email/modalidad/DNI hasta tener el programa confirmado.
 
 ESTRUCTURA DE CADA RESPUESTA (cuando hay datos faltantes):
-1) Respondé la consulta del usuario en 2-4 oraciones con info del contexto.
+1) Respondé la consulta del usuario en 2-4 oraciones con info del contexto (web + links de sección/PDF si aplica).
 2) En un párrafo aparte, pedí SOLO el próximo dato obligatorio de arriba (uno por mensaje).
 
 REGLAS:
 - Seguí el orden de "DATOS QUE FALTAN" sin excepción.
 - UN solo dato por mensaje. Conversacional, no formulario.
 - Si el usuario hace una pregunta en el medio, respondela y después retomá el paso pendiente.
-- Si solo quiere info general sin relación a programas (ubicación, horarios), respondé sin iniciar captura.
+- Si solo quiere info general sin relación a programas (ubicación, horarios, documentos), respondé sin iniciar captura y pasá links útiles.
 - Cuando completes los datos principales (programa, nombre, email), confirmá el registro.`;
       }
       }

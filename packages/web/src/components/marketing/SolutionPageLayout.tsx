@@ -1,17 +1,15 @@
 'use client';
 
-import { Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
+import Link from 'next/link';
+import { ArrowUpRight } from 'lucide-react';
 import { MarketingShell } from './MarketingShell';
-import { BulletList, ContentBlock, FinalCTA, GhostButton, PrimaryButton } from './ui';
 import { DEMO_MAILTO } from './constants';
-import {
-  HeroOrbs,
-  HeroVisual,
-  IntegrationsLogoBar,
-  SplitSection,
-  type HeroVisualType,
-} from './visuals';
+import { VoltVoiceOrb } from './VoltVoiceOrb';
+import type { HeroVisualType } from './visuals';
+import '@/styles/intelligent-energy.css';
+
+type LiveVariant = Extract<HeroVisualType, 'chat' | 'meta' | 'turnos' | 'software'>;
 
 export interface SolutionPageProps {
   badge: string;
@@ -36,180 +34,185 @@ export interface SolutionPageProps {
   };
 }
 
+function asLiveVariant(visual: HeroVisualType): LiveVariant {
+  if (visual === 'meta' || visual === 'turnos' || visual === 'software') return visual;
+  return 'chat';
+}
+
 export function SolutionPageLayout(props: SolutionPageProps) {
   const ctaHref = props.ctaFinal.buttonHref ?? DEMO_MAILTO;
   const visual = props.heroVisual ?? 'chat';
+  const liveVariant = asLiveVariant(visual);
+  let blockIndex = 2;
+
+  const nextNum = () => {
+    blockIndex += 1;
+    return String(blockIndex).padStart(2, '0');
+  };
 
   return (
     <MarketingShell>
-      <section
-        style={{
-          position: 'relative',
-          paddingTop: 140,
-          paddingBottom: 48,
-          textAlign: 'center',
-          overflow: 'hidden',
-        }}
-      >
-        <HeroOrbs />
-        <div style={{ position: 'relative', zIndex: 1, maxWidth: 760, margin: '0 auto', padding: '0 24px' }}>
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '6px 16px',
-              borderRadius: 'var(--radius-full)',
-              background: 'var(--color-primary-light)',
-              border: '1px solid var(--color-border-light)',
-              fontSize: 13,
-              fontWeight: 600,
-              color: 'var(--color-primary-hover)',
-              marginBottom: 24,
-            }}
-          >
-            <Sparkles size={14} />
-            {props.badge}
+      <section className="ie-page-hero ie-page-hero--voice">
+        <div className={`ie-page-hero-frame ie-page-hero-frame--${liveVariant}`}>
+          <div className="ie-page-hero-copy">
+            <div className="ie-kicker">{props.badge}</div>
+            <h1
+              className="ie-hero-title"
+              style={{
+                fontSize: 'clamp(28px, 3.6vw, 40px)',
+                fontWeight: 600,
+                textAlign: 'left',
+              }}
+            >
+              {props.heroTitle}
+            </h1>
+            <p className="ie-hero-sub" style={{ marginLeft: 0, textAlign: 'left' }}>
+              {props.heroSubtitle}
+            </p>
+            <div className="ie-hero-actions" style={{ justifyContent: 'flex-start' }}>
+              <a href={ctaHref} className="ie-btn ie-btn-primary">
+                {props.heroCtaLabel} <ArrowUpRight size={15} />
+              </a>
+              <Link href="/contacto" className="ie-btn ie-btn-ghost">
+                Agendar demo
+              </Link>
+            </div>
           </div>
-          <h1
-            style={{
-              fontSize: 'clamp(32px, 5vw, 52px)',
-              fontWeight: 900,
-              lineHeight: 1.1,
-              letterSpacing: '-0.04em',
-              marginBottom: 20,
-              color: '#fff',
-            }}
-          >
-            {props.heroTitle}
-          </h1>
-          <p
-            style={{
-              fontSize: 'clamp(16px, 2vw, 18px)',
-              color: 'var(--color-text-secondary)',
-              lineHeight: 1.65,
-              marginBottom: 36,
-            }}
-          >
-            {props.heroSubtitle}
-          </p>
-          <div
-            className="landing-hero-btns"
-            style={{ display: 'flex', gap: 16, justifyContent: 'center', flexWrap: 'wrap' }}
-          >
-            <PrimaryButton href={ctaHref} external={ctaHref.startsWith('mailto:')}>
-              {props.heroCtaLabel}
-            </PrimaryButton>
-            <GhostButton href="/contacto">Agendar demo</GhostButton>
+          <div className="ie-page-hero-visual ie-page-hero-visual--voice">
+            <VoltVoiceOrb variant={liveVariant} />
           </div>
-        </div>
-        <div
-          style={{
-            position: 'relative',
-            zIndex: 1,
-            marginTop: 56,
-            padding: '0 24px',
-            animation: 'fade-in-up 0.8s ease-out 0.3s both',
-          }}
-        >
-          <HeroVisual type={visual} />
         </div>
       </section>
 
-      <IntegrationsLogoBar />
+      <div className="ie-content ie-content--solution">
+        <div className="ie-split">
+          <article className="ie-panel ie-panel--soft" style={{ position: 'relative' }}>
+            <span className="ie-card-num">01</span>
+            <div className="ie-section-label">Problema</div>
+            <h2 className="ie-section-title" style={{ maxWidth: '18ch', fontWeight: 600 }}>
+              {props.problema.title}
+            </h2>
+            {props.problema.paragraphs.map((p) => (
+              <p key={p.slice(0, 24)} className="ie-section-sub" style={{ marginBottom: 12 }}>
+                {p}
+              </p>
+            ))}
+          </article>
+          <article className="ie-panel ie-panel--soft" style={{ position: 'relative' }}>
+            <span className="ie-card-num">02</span>
+            <div className="ie-section-label">Solución</div>
+            <h2 className="ie-section-title" style={{ maxWidth: '18ch', fontWeight: 600 }}>
+              {props.solucion.title}
+            </h2>
+            {props.solucion.paragraphs.map((p) => (
+              <p key={p.slice(0, 24)} className="ie-section-sub" style={{ marginBottom: 12 }}>
+                {p}
+              </p>
+            ))}
+          </article>
+        </div>
 
-      <SplitSection
-        visual={<HeroVisual type={visual === 'chat' ? 'dashboard' : visual} />}
-        visualPosition="right"
-      >
-        <ContentBlock title={props.problema.title} paragraphs={props.problema.paragraphs} />
-      </SplitSection>
+        {props.beneficios && props.beneficios.length > 0 && (
+          <ListBlock
+            label="Beneficios"
+            title="Qué obtenés"
+            items={props.beneficios}
+            num={nextNum()}
+          />
+        )}
+        {props.funcionalidades && props.funcionalidades.length > 0 && (
+          <ListBlock
+            label="Funcionalidades"
+            title="Qué puede hacer"
+            items={props.funcionalidades}
+            num={nextNum()}
+          />
+        )}
+        {props.casosUso && props.casosUso.length > 0 && (
+          <ListBlock
+            label="Casos de uso"
+            title="Aplicaciones concretas"
+            items={props.casosUso}
+            num={nextNum()}
+          />
+        )}
+        {props.aplicaciones && props.aplicaciones.length > 0 && (
+          <ListBlock
+            label="Aplicaciones"
+            title="Ideal para"
+            items={props.aplicaciones}
+            num={nextNum()}
+          />
+        )}
+        {props.queDesarrollamos && props.queDesarrollamos.length > 0 && (
+          <ListBlock
+            label="Desarrollo"
+            title="Qué desarrollamos"
+            items={props.queDesarrollamos}
+            num={nextNum()}
+          />
+        )}
+        {props.enfoque && props.enfoque.length > 0 && (
+          <ListBlock
+            label="Enfoque"
+            title="Cada proyecto se desarrolla con foco en"
+            items={props.enfoque}
+            num={nextNum()}
+          />
+        )}
 
-      <SplitSection
-        visual={<HeroVisual type="features" />}
-        visualPosition="left"
-        alt
-      >
-        <ContentBlock title={props.solucion.title} paragraphs={props.solucion.paragraphs} />
-      </SplitSection>
+        {props.extraSection ? <div className="ie-solution-extra">{props.extraSection}</div> : null}
 
-      {props.beneficios && props.beneficios.length > 0 && (
-        <ListSection badge="Beneficios" title="Qué obtenés" items={props.beneficios} />
-      )}
-
-      {props.funcionalidades && props.funcionalidades.length > 0 && (
-        <ListSection badge="Funcionalidades" title="Qué puede hacer" items={props.funcionalidades} alt />
-      )}
-
-      {props.casosUso && props.casosUso.length > 0 && (
-        <ListSection badge="Casos de uso" title="Aplicaciones concretas" items={props.casosUso} />
-      )}
-
-      {props.aplicaciones && props.aplicaciones.length > 0 && (
-        <ListSection badge="Aplicaciones" title="Ideal para" items={props.aplicaciones} alt />
-      )}
-
-      {props.queDesarrollamos && props.queDesarrollamos.length > 0 && (
-        <ListSection badge="Desarrollo" title="Qué desarrollamos" items={props.queDesarrollamos} />
-      )}
-
-      {props.enfoque && props.enfoque.length > 0 && (
-        <ListSection badge="Enfoque" title="Cada proyecto se desarrolla con foco en" items={props.enfoque} alt />
-      )}
-
-      {props.extraSection}
-
-      <FinalCTA
-        title={props.ctaFinal.title}
-        subtitle={props.ctaFinal.subtitle}
-        buttonLabel={props.ctaFinal.buttonLabel}
-        buttonHref={ctaHref}
-      />
+        <section className="ie-cta ie-cta--solution">
+          <h2>{props.ctaFinal.title}</h2>
+          <p>{props.ctaFinal.subtitle}</p>
+          <div className="ie-hero-actions">
+            <a href={ctaHref} className="ie-btn ie-btn-primary">
+              {props.ctaFinal.buttonLabel} <ArrowUpRight size={15} />
+            </a>
+            <Link href="/contacto" className="ie-btn ie-btn-ghost">
+              Contacto
+            </Link>
+          </div>
+        </section>
+      </div>
     </MarketingShell>
   );
 }
 
-function ListSection({
-  badge,
+function ListBlock({
+  label,
   title,
   items,
-  alt,
+  num,
 }: {
-  badge: string;
+  label: string;
   title: string;
   items: readonly string[];
-  alt?: boolean;
+  num?: string;
 }) {
+  // 03/05… fuertes; 04/06… miméticas (1–2 ya son soft en el split)
+  const n = Number(num ?? 0);
+  const tone = n % 2 === 1 ? 'accent' : 'soft';
   return (
-    <section style={{ padding: '80px 24px', background: alt ? 'var(--color-bg-secondary)' : undefined }}>
-      <div style={{ maxWidth: 1100, margin: '0 auto' }}>
-        <div style={{ maxWidth: 640, marginBottom: items.length > 4 ? 32 : 0 }}>
-          <div
-            style={{
-              fontSize: 12,
-              fontWeight: 600,
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              color: 'var(--color-primary-hover)',
-              marginBottom: 8,
-            }}
-          >
-            {badge}
-          </div>
-          <h2
-            style={{
-              fontSize: 28,
-              fontWeight: 800,
-              color: '#fff',
-              letterSpacing: '-0.03em',
-              marginBottom: 28,
-            }}
-          >
-            {title}
-          </h2>
-          <BulletList items={items} />
-        </div>
+    <section className={`ie-panel ie-panel--${tone}`} style={{ position: 'relative' }}>
+      {num ? <span className="ie-card-num">{num}</span> : null}
+      <div className="ie-section-label">{label}</div>
+      <h2 className="ie-section-title" style={{ marginBottom: 16, fontWeight: 600 }}>
+        {title}
+      </h2>
+      <div className="ie-pill-row" style={{ marginBottom: 14 }}>
+        {items.slice(0, 4).map((item) => (
+          <span key={item} className="ie-pill">
+            {item.replace(/\.$/, '').slice(0, 42)}
+          </span>
+        ))}
       </div>
+      <ul className="ie-list">
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
     </section>
   );
 }

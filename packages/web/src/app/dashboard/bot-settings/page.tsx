@@ -7,7 +7,7 @@ import { useBookingFlags } from '@/context/BookingFlagsContext';
 import {
   Save, Building2, MapPin, Clock, Phone, Package, Truck,
   Tag, Shield, HelpCircle, Sparkles, Bot, Brain, ShieldCheck, PhoneForwarded, Plus, Trash2,
-  WandSparkles, Loader2, X, GitBranch,
+  WandSparkles, Loader2, X, GitBranch, RefreshCw, Globe2,
 } from 'lucide-react';
 
 interface PromptBuilder {
@@ -46,7 +46,7 @@ const TONE_OPTIONS = [
   'Técnico y preciso', 'Divertido y creativo', 'Corporativo',
 ];
 
-type TabId = 'business' | 'location' | 'hours' | 'contact' | 'products' | 'shipping' | 'promotions' | 'policies' | 'faq' | 'personality' | 'flow' | 'engine' | 'guardrails' | 'handoff';
+type TabId = 'business' | 'location' | 'hours' | 'contact' | 'products' | 'shipping' | 'promotions' | 'policies' | 'faq' | 'personality' | 'flow' | 'engine' | 'guardrails' | 'handoff' | 'websync';
 
 const TABS: { id: TabId; label: string; icon: any; group: string }[] = [
   { id: 'business', label: 'Negocio', icon: Building2, group: 'Contexto del Negocio' },
@@ -63,6 +63,7 @@ const TABS: { id: TabId; label: string; icon: any; group: string }[] = [
   { id: 'engine', label: 'Motor IA', icon: Brain, group: 'Configuración Técnica' },
   { id: 'guardrails', label: 'Guardrails', icon: ShieldCheck, group: 'Configuración Técnica' },
   { id: 'handoff', label: 'Derivación', icon: PhoneForwarded, group: 'Configuración Técnica' },
+  { id: 'websync', label: 'Sincronización', icon: Globe2, group: 'Configuración Técnica' },
 ];
 
 const HIDDEN_WHEN_CATALOG_V2: TabId[] = ['products', 'shipping', 'promotions', 'policies'];
@@ -79,6 +80,12 @@ export default function BotSettingsPage() {
   const [generatingField, setGeneratingField] = useState<string | null>(null);
   const [flowPreview, setFlowPreview] = useState<any>(null);
   const [hasPilot, setHasPilot] = useState(false);
+  const [webSyncStatus, setWebSyncStatus] = useState<any>(null);
+  const [webSyncRuns, setWebSyncRuns] = useState<any[]>([]);
+  const [webSyncLoading, setWebSyncLoading] = useState(false);
+  const [webSyncRunning, setWebSyncRunning] = useState(false);
+  const [webSyncMsg, setWebSyncMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [expandedRunId, setExpandedRunId] = useState<string | null>(null);
   const { ready: bookingFlagsReady, catalogConfigV2: catalogV2 } = useBookingFlags();
 
   useEffect(() => {
@@ -151,6 +158,99 @@ export default function BotSettingsPage() {
       setActiveTab('business');
     }
   }, [bookingFlagsReady, catalogV2, activeTab]);
+
+  async function loadWebSync(tenantId: string) {
+    if (!tenantId) return;
+    setWebSyncLoading(true);
+    setWebSyncMsg(null);
+    try {
+      const [status, runsRes] = await Promise.all([
+        api.getWebSyncStatus(tenantId),
+        api.getWebSyncRuns(tenantId, 40),
+      ]);
+      setWebSyncStatus(status);
+      setWebSyncRuns(runsRes.runs || []);
+    } catch (err: any) {
+      setWebSyncStatus(null);
+      setWebSyncRuns([]);
+      setWebSyncMsg({ type: 'err', text: err.message || 'No se pudo cargar el estado de sync' });
+    } finally {
+      setWebSyncLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (activeTab === 'websync' && selectedTenantId) {
+      loadWebSync(selectedTenantId);
+    }
+  }, [activeTab, selectedTenantId]);
+
+  async function handleEnableWebSync() {
+    if (!selectedTenantId) return;
+    setWebSyncRunning(true);
+    setWebSyncMsg(null);
+    try {
+      await api.enableWebSync(selectedTenantId, { enabled: true });
+      await loadWebSync(selectedTenantId);
+      setWebSyncMsg({ type: 'ok', text: 'Sync web habilitado. Podés actualizar ahora.' });
+    } catch (err: any) {
+      setWebSyncMsg({ type: 'err', text: err.message || 'Error al habilitar' });
+    } finally {
+      setWebSyncRunning(false);
+    }
+  }
+
+  async function handleRunWebSync() {
+    if (!selectedTenantId) return;
+    setWebSyncRunning(true);
+    setWebSyncMsg(null);
+    try {
+      const res = await api.runWebSync(selectedTenantId);
+      await loadWebSync(selectedTenantId);
+      if (res.skipped) {
+        setWebSyncMsg({ type: 'err', text: res.reason || 'Sync omitido' });
+      } else if (res.run?.status === 'failed') {
+        setWebSyncMsg({ type: 'err', text: res.run.errorSummary || res.error || 'Sync falló' });
+      } else if (res.unchanged || res.run?.status === 'skipped_no_changes') {
+        setWebSyncMsg({ type: 'ok', text: 'Sin cambios respecto a la última captura.' });
+      } else if (res.run?.status === 'partial') {
+        setWebSyncMsg({ type: 'ok', text: 'Sync parcial: algunas páginas fallaron. Revisá el historial.' });
+      } else {
+        setWebSyncMsg({ type: 'ok', text: 'Contexto web actualizado.' });
+      }
+    } catch (err: any) {
+      setWebSyncMsg({ type: 'err', text: err.message || 'Error al sincronizar' });
+    } finally {
+      setWebSyncRunning(false);
+    }
+  }
+
+  function formatSyncDate(value?: string | Date | null) {
+    if (!value) return 'Nunca';
+    try {
+      return new Date(value).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
+    } catch {
+      return String(value);
+    }
+  }
+
+  function syncStatusLabel(status?: string | null) {
+    switch (status) {
+      case 'success': return 'OK';
+      case 'partial': return 'Parcial';
+      case 'failed': return 'Error';
+      case 'skipped_no_changes': return 'Sin cambios';
+      case 'running': return 'En curso';
+      default: return status || 'Sin sync';
+    }
+  }
+
+  function triggerLabel(t?: string | null) {
+    if (t === 'cron') return 'Cron';
+    if (t === 'manual') return 'Manual';
+    if (t === 'system') return 'Sistema';
+    return t || '—';
+  }
 
   async function handleSave() {
     if (!selectedTenantId || !settings) return;
@@ -238,7 +338,9 @@ export default function BotSettingsPage() {
 
   function renderContent(tabId: TabId = activeTab) {
     if (loading) return <p className="volt-empty">Cargando...</p>;
-    if (!settings) return <div className="volt-empty"><Bot size={32} /><p>No hay configuración para este tenant</p></div>;
+    if (!settings && tabId !== 'websync') {
+      return <div className="volt-empty"><Bot size={32} /><p>No hay configuración para este tenant</p></div>;
+    }
 
     switch (tabId) {
       case 'business':
@@ -748,6 +850,164 @@ export default function BotSettingsPage() {
           </div>
         );
 
+      case 'websync': {
+        const ctx = webSyncStatus?.context;
+        const lastRun = webSyncStatus?.lastRun;
+        const baseUrl = ctx?.sourceBaseUrl || webSyncStatus?.defaults?.baseUrl || 'https://www.unibera.edu.ar';
+        return (
+          <div>
+            <h3 style={{ fontSize: '16px', fontWeight: 600, marginBottom: '4px' }}>Sincronización de datos</h3>
+            <p style={{ ...hintStyle, marginBottom: '20px' }}>
+              Captura diaria del sitio web institucional para alimentar el contexto informativo del bot.
+              Las ofertas de inscripción (Zoho) siguen siendo manuales.
+            </p>
+
+            {webSyncMsg && (
+              <div style={{
+                marginBottom: '16px', padding: '10px 12px', borderRadius: 'var(--radius-sm)',
+                background: webSyncMsg.type === 'ok' ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)',
+                color: webSyncMsg.type === 'ok' ? '#059669' : '#dc2626',
+                fontSize: '13px',
+              }}>
+                {webSyncMsg.text}
+              </div>
+            )}
+
+            {webSyncLoading ? (
+              <p style={hintStyle}><Loader2 size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> Cargando estado…</p>
+            ) : (
+              <>
+                <div style={{
+                  display: 'grid', gap: '12px', marginBottom: '20px',
+                  padding: '14px 16px', border: '1px solid var(--color-border)',
+                  borderRadius: 'var(--radius-md)', background: 'var(--color-bg-secondary)',
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+                    <div>
+                      <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', fontWeight: 600 }}>ÚLTIMA CAPTURA</div>
+                      <div style={{ fontSize: '15px', fontWeight: 600, marginTop: '2px' }}>{formatSyncDate(ctx?.lastSyncedAt)}</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', fontWeight: 600 }}>ESTADO</div>
+                      <div style={{ fontSize: '15px', fontWeight: 600, marginTop: '2px' }}>{syncStatusLabel(ctx?.lastSyncStatus || lastRun?.status)}</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', fontWeight: 600 }}>ORIGEN</div>
+                      <div style={{ fontSize: '15px', fontWeight: 600, marginTop: '2px' }}>{triggerLabel(ctx?.lastTriggeredBy || lastRun?.triggeredBy)}</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', fontWeight: 600 }}>ACTIVO</div>
+                      <div style={{ fontSize: '15px', fontWeight: 600, marginTop: '2px' }}>{ctx?.enabled ? 'Sí' : 'No'}</div>
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+                    Fuente: <a href={baseUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--color-primary)' }}>{baseUrl}</a>
+                    {lastRun && (
+                      <> · Última corrida: {lastRun.pagesFetched ?? 0} páginas · {lastRun.pagesChanged ?? 0} cambios · {lastRun.pdfsFound ?? 0} PDFs</>
+                    )}
+                  </div>
+                  {ctx?.lastSyncError && (
+                    <div style={{ fontSize: '12px', color: '#dc2626' }}>Error: {ctx.lastSyncError}</div>
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '24px' }}>
+                  {!ctx && (
+                    <button
+                      type="button"
+                      onClick={handleEnableWebSync}
+                      disabled={webSyncRunning}
+                      className="volt-btn-primary"
+                    >
+                      {webSyncRunning ? <Loader2 size={14} className="spin" /> : <Globe2 size={14} />}
+                      Habilitar sync Unibera
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleRunWebSync}
+                    disabled={webSyncRunning}
+                    className="volt-btn-primary"
+                  >
+                    {webSyncRunning ? <Loader2 size={14} /> : <RefreshCw size={14} />}
+                    {webSyncRunning ? 'Actualizando…' : 'Actualizar ahora'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => selectedTenantId && loadWebSync(selectedTenantId)}
+                    disabled={webSyncLoading || webSyncRunning}
+                    style={{
+                      fontSize: '13px', padding: '8px 14px',
+                      background: 'transparent', border: '1px solid var(--color-border)',
+                      borderRadius: 'var(--radius-sm)', cursor: 'pointer', color: 'var(--color-text)',
+                    }}
+                  >
+                    Refrescar historial
+                  </button>
+                </div>
+
+                <h4 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px' }}>Historial de actualizaciones</h4>
+                <p style={{ ...hintStyle, marginBottom: '12px' }}>Auditoría del cron diario y de las syncs manuales.</p>
+
+                {webSyncRuns.length === 0 ? (
+                  <p style={hintStyle}>Todavía no hay corridas registradas.</p>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {webSyncRuns.map((run) => {
+                      const open = expandedRunId === run.id;
+                      const durationMs = run.finishedAt && run.startedAt
+                        ? Math.max(0, new Date(run.finishedAt).getTime() - new Date(run.startedAt).getTime())
+                        : null;
+                      return (
+                        <div key={run.id} style={{
+                          border: '1px solid var(--color-border)',
+                          borderRadius: 'var(--radius-sm)',
+                          background: 'var(--color-bg)',
+                        }}>
+                          <button
+                            type="button"
+                            onClick={() => setExpandedRunId(open ? null : run.id)}
+                            style={{
+                              width: '100%', textAlign: 'left', background: 'transparent', border: 'none',
+                              padding: '10px 12px', cursor: 'pointer', color: 'inherit',
+                              display: 'grid', gridTemplateColumns: '1.4fr 0.6fr 0.6fr 0.8fr 0.8fr', gap: '8px',
+                              fontSize: '12px', alignItems: 'center',
+                            }}
+                          >
+                            <span>{formatSyncDate(run.startedAt)}</span>
+                            <span>{triggerLabel(run.triggeredBy)}</span>
+                            <span style={{ fontWeight: 600 }}>{syncStatusLabel(run.status)}</span>
+                            <span>{durationMs != null ? `${Math.round(durationMs / 1000)}s` : '—'}</span>
+                            <span>{run.pagesFetched ?? 0} pág · {run.pagesChanged ?? 0} camb · {run.pdfsFound ?? 0} PDF</span>
+                          </button>
+                          {open && (
+                            <div style={{ padding: '0 12px 12px', fontSize: '12px', color: 'var(--color-text-muted)' }}>
+                              {run.errorSummary && <p style={{ color: '#dc2626', marginBottom: '8px' }}>{run.errorSummary}</p>}
+                              {Array.isArray(run.detailsJson?.pages) ? (
+                                <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                  {run.detailsJson.pages.map((p: any) => (
+                                    <li key={p.path}>
+                                      {p.ok ? '✓' : '✗'} {p.label || p.path}
+                                      {!p.ok && p.error ? ` — ${p.error}` : ` (${p.textLength || 0} chars)`}
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : (
+                                <p>Sin detalle por URL.</p>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        );
+      }
+
       case 'handoff':
         return (
           <div>
@@ -806,9 +1066,11 @@ export default function BotSettingsPage() {
             <h1 className="volt-page-title">Bot / IA</h1>
             <p className="volt-page-sub">Configurá el contexto, personalidad y motor de tu asistente.</p>
           </div>
-          <button type="button" onClick={handleSave} disabled={saving || !settings} className="volt-btn-primary">
-            <Save size={14} /> {saving ? 'Guardando...' : 'Guardar'}
-          </button>
+          {activeTab !== 'websync' && (
+            <button type="button" onClick={handleSave} disabled={saving || !settings} className="volt-btn-primary">
+              <Save size={14} /> {saving ? 'Guardando...' : 'Guardar'}
+            </button>
+          )}
         </div>
 
         {isSuperAdmin && tenants.length > 0 && (
@@ -863,7 +1125,7 @@ export default function BotSettingsPage() {
               {visibleTabs.filter((t) => t.group === group).map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
-                const hasContent = ['engine', 'guardrails', 'handoff'].includes(tab.id) ? false : sectionHasContent(tab.id as keyof PromptBuilder);
+                const hasContent = ['engine', 'guardrails', 'handoff', 'websync'].includes(tab.id) ? false : sectionHasContent(tab.id as keyof PromptBuilder);
                 return (
                   <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} className={`volt-bot-nav-item${isActive ? ' volt-bot-nav-item-active' : ''}`}>
                     <Icon size={15} />
@@ -879,9 +1141,11 @@ export default function BotSettingsPage() {
         <div className="volt-bot-main">
           <div className="volt-bot-toolbar">
             <h2>{activeTabData?.label}</h2>
-            <button type="button" onClick={handleSave} disabled={saving || !settings} className="volt-btn-primary">
-              <Save size={15} /> {saving ? 'Guardando...' : 'Guardar'}
-            </button>
+            {activeTab !== 'websync' && (
+              <button type="button" onClick={handleSave} disabled={saving || !settings} className="volt-btn-primary">
+                <Save size={15} /> {saving ? 'Guardando...' : 'Guardar'}
+              </button>
+            )}
           </div>
           <div className="volt-bot-content volt-config-page">
             {renderContent()}

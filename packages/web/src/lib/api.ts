@@ -239,6 +239,32 @@ class ApiClient {
     return this.fetch<any>(`/bot-settings/${tenantId}/flow-preview`);
   }
 
+  // Web sync (Unibera → contexto bot)
+  async getWebSyncStatus(tenantId: string) {
+    return this.fetch<{
+      tenant: { id: string; name: string };
+      defaults: { baseUrl: string; whitelist: any[] };
+      context: any | null;
+      lastRun: any | null;
+    }>(`/web-sync/${tenantId}/status`);
+  }
+  async getWebSyncRuns(tenantId: string, limit = 30) {
+    return this.fetch<{ runs: any[] }>(`/web-sync/${tenantId}/runs?limit=${limit}`);
+  }
+  async enableWebSync(tenantId: string, data?: { enabled?: boolean; baseUrl?: string }) {
+    return this.fetch<{ context: any }>(`/web-sync/${tenantId}/enable`, { method: 'POST', body: data || { enabled: true } });
+  }
+  async runWebSync(tenantId: string) {
+    return this.fetch<{
+      skipped: boolean;
+      unchanged?: boolean;
+      run?: any;
+      context?: any;
+      error?: string;
+      reason?: string;
+    }>(`/web-sync/${tenantId}/run`, { method: 'POST', body: {} });
+  }
+
   // Lead Field Configs
   async getLeadFieldConfigs(tenantId?: string) {
     const qs = tenantId ? `?tenantId=${tenantId}` : '';

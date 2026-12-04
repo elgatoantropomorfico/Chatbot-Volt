@@ -9,6 +9,7 @@ import { userRoutes } from './routes/user.routes';
 import { leadRoutes } from './routes/lead.routes';
 import { conversationRoutes } from './routes/conversation.routes';
 import { botSettingsRoutes } from './routes/bot-settings.routes';
+import { webSyncRoutes } from './routes/web-sync.routes';
 import { integrationRoutes } from './routes/integration.routes';
 import { webhookRoutes } from './routes/webhook.routes';
 import { saleRoutes } from './routes/sale.routes';
@@ -80,6 +81,7 @@ export async function buildApp() {
     instance.register(leadRoutes, { prefix: '/api/leads' });
     instance.register(conversationRoutes, { prefix: '/api/conversations' });
     instance.register(botSettingsRoutes, { prefix: '/api/bot-settings' });
+    instance.register(webSyncRoutes, { prefix: '/api/web-sync' });
     instance.register(integrationRoutes, { prefix: '/api/integrations' });
     instance.register(saleRoutes, { prefix: '/api/sales' });
     instance.register(dashboardRoutes, { prefix: '/api/dashboard' });

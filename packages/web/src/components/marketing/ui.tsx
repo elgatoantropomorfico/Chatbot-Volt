@@ -21,9 +21,15 @@ export function SectionHeader({
         margin: align === 'center' ? '0 auto' : undefined,
       }}
     >
-      <div className="mkt-section-badge">{badge}</div>
-      <h2 className="mkt-section-title">{title}</h2>
-      <p className="mkt-section-sub">{subtitle}</p>
+      <div className="ie-section-label" style={{ textAlign: align }}>
+        {badge}
+      </div>
+      <h2 className="ie-section-title" style={{ maxWidth: align === 'center' ? '22ch' : '18ch', marginLeft: align === 'center' ? 'auto' : undefined, marginRight: align === 'center' ? 'auto' : undefined }}>
+        {title}
+      </h2>
+      <p className="ie-section-sub" style={{ marginLeft: align === 'center' ? 'auto' : undefined, marginRight: align === 'center' ? 'auto' : undefined }}>
+        {subtitle}
+      </p>
     </div>
   );
 }
@@ -39,14 +45,14 @@ export function PrimaryButton({
 }) {
   if (external || href.startsWith('mailto:')) {
     return (
-      <a href={href} className="mkt-btn-primary landing-cta-btn">
+      <a href={href} className="ie-btn ie-btn-primary">
         {children}
       </a>
     );
   }
 
   return (
-    <Link href={href} className="mkt-btn-primary landing-cta-btn">
+    <Link href={href} className="ie-btn ie-btn-primary">
       {children}
     </Link>
   );
@@ -57,14 +63,14 @@ export function GhostButton({ href, children }: { href: string; children: ReactN
 
   if (isHash) {
     return (
-      <a href={href} className="mkt-btn-ghost landing-ghost-btn">
+      <a href={href} className="ie-btn ie-btn-ghost">
         {children}
       </a>
     );
   }
 
   return (
-    <Link href={href} className="mkt-btn-ghost landing-ghost-btn">
+    <Link href={href} className="ie-btn ie-btn-ghost">
       {children}
     </Link>
   );
@@ -72,41 +78,17 @@ export function GhostButton({ href, children }: { href: string; children: ReactN
 
 export function TextLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link
-      href={href}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 6,
-        fontSize: 14,
-        fontWeight: 600,
-        color: 'var(--color-primary-hover)',
-        textDecoration: 'none',
-      }}
-    >
-      {children} <ArrowRight size={16} />
+    <Link href={href} className="ie-link">
+      {children} <span aria-hidden>→</span>
     </Link>
   );
 }
 
 export function BulletList({ items }: { items: readonly string[] | string[] }) {
   return (
-    <ul style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <ul className="ie-list">
       {items.map((item, i) => (
-        <li
-          key={i}
-          style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: 10,
-            fontSize: 15,
-            lineHeight: 1.55,
-            color: 'var(--color-text-secondary)',
-          }}
-        >
-          <CheckCircle2 size={18} color="var(--color-success)" style={{ flexShrink: 0, marginTop: 2 }} />
-          {item}
-        </li>
+        <li key={i}>{item}</li>
       ))}
     </ul>
   );
@@ -121,27 +103,11 @@ export function ContentBlock({
 }) {
   return (
     <div>
-      <h3
-        style={{
-          fontSize: 'clamp(22px, 3vw, 28px)',
-          fontWeight: 800,
-          color: '#fff',
-          letterSpacing: '-0.03em',
-          marginBottom: 16,
-        }}
-      >
+      <h3 className="ie-section-title" style={{ fontSize: 28, maxWidth: '22ch' }}>
         {title}
       </h3>
-      {paragraphs.map((p, i) => (
-        <p
-          key={i}
-          style={{
-            fontSize: 16,
-            lineHeight: 1.7,
-            color: 'var(--color-text-secondary)',
-            marginBottom: i < paragraphs.length - 1 ? 14 : 0,
-          }}
-        >
+      {paragraphs.map((p) => (
+        <p key={p.slice(0, 32)} className="ie-section-sub" style={{ marginBottom: 12 }}>
           {p}
         </p>
       ))}
@@ -161,14 +127,41 @@ export function FinalCTA({
   buttonHref: string;
 }) {
   return (
-    <section className="mkt-section" style={{ padding: '100px 24px' }}>
-      <div className="mkt-cta-panel">
-        <h2 className="mkt-section-title" style={{ marginBottom: 12 }}>{title}</h2>
-        <p className="mkt-section-sub" style={{ marginBottom: 28 }}>{subtitle}</p>
-        <PrimaryButton href={buttonHref} external={buttonHref.startsWith('mailto:')}>
-          {buttonLabel} <ArrowRight size={18} />
-        </PrimaryButton>
+    <section className="ie-cta" style={{ margin: '48px 40px 64px' }}>
+      <h2>{title}</h2>
+      <p>{subtitle}</p>
+      <div className="ie-hero-actions" style={{ justifyContent: 'center' }}>
+        <a href={buttonHref} className="ie-btn ie-btn-primary">
+          {buttonLabel} <ArrowRight size={15} />
+        </a>
       </div>
     </section>
+  );
+}
+
+export function FeatureCard({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children?: ReactNode;
+}) {
+  return (
+    <article className="ie-glow-card" style={{ minHeight: 0 }}>
+      {children}
+      <h3>{title}</h3>
+      <p>{description}</p>
+    </article>
+  );
+}
+
+export function CheckRow({ children }: { children: ReactNode }) {
+  return (
+    <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', color: 'var(--ie-muted)', fontSize: 14 }}>
+      <CheckCircle2 size={16} style={{ color: 'var(--ie-violet)', marginTop: 2, flexShrink: 0 }} />
+      <span>{children}</span>
+    </div>
   );
 }

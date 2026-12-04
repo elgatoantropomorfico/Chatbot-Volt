@@ -655,3 +655,31 @@ setInterval(() => {
     }
   })();
 }, 60_000);
+
+// Sync web Unibera → contexto bot: 1×/día ~06:00 ART
+let lastWebSyncDayKey = '';
+setInterval(() => {
+  void (async () => {
+    try {
+      const now = new Date();
+      const artParts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Argentina/Buenos_Aires',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        hour12: false,
+      }).formatToParts(now);
+      const get = (type: string) => artParts.find((p) => p.type === type)?.value || '';
+      const dayKey = `${get('year')}-${get('month')}-${get('day')}`;
+      const hour = parseInt(get('hour'), 10);
+      if (hour < 6 || lastWebSyncDayKey === dayKey) return;
+      lastWebSyncDayKey = dayKey;
+      const { WebSyncService } = await import('./services/web-sync.service');
+      const results = await WebSyncService.runAllEnabledCron();
+      console.log('🌐 Web sync cron finished:', JSON.stringify(results));
+    } catch (err: any) {
+      console.warn('⚠️ Web sync cron tick:', err.message || err);
+    }
+  })();
+}, 5 * 60_000);

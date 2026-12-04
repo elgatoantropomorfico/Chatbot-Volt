@@ -52,17 +52,15 @@ export default function DesarrolloSoftwarePage() {
         'Retorno de inversión.',
       ]}
       extraSection={
-        <section style={{ padding: '80px 24px', background: 'var(--color-bg-secondary)' }}>
-          <div style={{ maxWidth: 720, margin: '0 auto' }}>
-            <ContentBlock
-              title="Más que desarrollo"
-              paragraphs={[
-                'Combinamos análisis funcional, experiencia de usuario, arquitectura escalable y tecnologías modernas para construir productos sólidos y preparados para crecer junto a tu empresa.',
-                'Nos involucramos como socios tecnológicos. Acompañamos desde la definición de la idea hasta la implementación, evolución y mantenimiento de la solución.',
-                'El resultado es un producto diseñado para resolver problemas reales, optimizar operaciones y generar nuevas oportunidades de negocio mediante tecnología construida específicamente para tu organización.',
-              ]}
-            />
-          </div>
+        <section style={{ padding: '40px 0', borderTop: '1px solid var(--ie-line-soft)' }}>
+          <ContentBlock
+            title="Más que desarrollo"
+            paragraphs={[
+              'Combinamos análisis funcional, experiencia de usuario, arquitectura escalable y tecnologías modernas para construir productos sólidos y preparados para crecer junto a tu empresa.',
+              'Nos involucramos como socios tecnológicos. Acompañamos desde la definición de la idea hasta la implementación, evolución y mantenimiento de la solución.',
+              'El resultado es un producto diseñado para resolver problemas reales, optimizar operaciones y generar nuevas oportunidades de negocio mediante tecnología construida específicamente para tu organización.',
+            ]}
+          />
         </section>
       }
       ctaFinal={{

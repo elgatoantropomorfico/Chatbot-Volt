@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
-import {
+import { 
   Users, ShoppingCart, Bot, Bell, AlertTriangle, Info, Settings, ArrowRight,
   Calendar, Zap, Inbox, TrendingUp, Phone,
 } from 'lucide-react';
@@ -290,7 +290,7 @@ function TenantDashboard() {
             {' · '}{stats?.conversations.active ?? 0} conversaciones activas
             {stats?.modules?.booking ? ` · ${stats.booking?.todayAppointments ?? 0} turnos hoy` : ''}
           </p>
-        </div>
+      </div>
 
         <div className={styles.heroAlerts}>
           <div className={styles.heroAlertsHead}>
@@ -303,7 +303,7 @@ function TenantDashboard() {
             {actions.length > 0 && (
               <span className={styles.alertBadge}><AlertTriangle size={11} /> {actions.length}</span>
             )}
-          </div>
+      </div>
           {actions.length === 0 ? (
             <div className={styles.alertOk}>✓ Operación al día</div>
           ) : (
@@ -462,9 +462,9 @@ function TenantDashboard() {
             </div>
             <div className={styles.kpiTrack}>
               <div className={styles.kpiFill} style={{ width: `${thirdKpi.progress}%`, '--bar-from': thirdKpi.from, '--bar-to': thirdKpi.to } as React.CSSProperties} />
-            </div>
           </div>
-        )}
+        </div>
+      )}
       </div>
     </div>
   );

@@ -32,12 +32,12 @@ export function IntegrationsLogoBar() {
   return (
     <section
       style={{
-        padding: '40px 24px',
-        borderTop: '1px solid var(--color-border)',
-        borderBottom: '1px solid var(--color-border)',
+        padding: '32px 40px',
+        borderTop: '1px solid rgba(255,255,255,0.06)',
+        borderBottom: '1px solid rgba(255,255,255,0.06)',
       }}
     >
-      <div style={{ maxWidth: 1200, margin: '0 auto', textAlign: 'center' }}>
+      <div style={{ maxWidth: 1100, margin: '0 auto', textAlign: 'center' }}>
         <p
           style={{
             fontSize: 12,

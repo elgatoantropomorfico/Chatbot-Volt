@@ -1,307 +1,300 @@
 'use client';
 
-import {
-  Bot,
-  Calendar,
-  Code2,
-  MessageSquare,
-  Sparkles,
-  ArrowRight,
-} from 'lucide-react';
-import { VoltLogo } from '@/components/ui/VoltLogo';
-import { MarketingShell } from './marketing/MarketingShell';
+import { useEffect, useRef, useState } from 'react';
+import type { LiquidArchSurgeApi } from './energy/liquid-arch/VoltLiquidArch';
+import Link from 'next/link';
+import { ArrowUpRight, Menu, PanelRightClose } from 'lucide-react';
 import {
   DEMO_MAILTO,
-  GENERAL_BENEFITS,
-  IDEAL_FOR,
-  WORK_STEPS,
+  NAV_LINKS,
+  PLATFORM_LOGIN,
+  SOLUTION_LINKS,
 } from './marketing/constants';
-import { FinalCTA, GhostButton, PrimaryButton, SectionHeader, TextLink } from './marketing/ui';
-import {
-  ChatMockup,
-  DashboardMockup,
-  FeatureCardsRow,
-  HeroOrbs,
-  IntegrationsLogoBar,
-  SplitSection,
-} from './marketing/visuals';
+import { VoltMagneticButton } from './energy/VoltMagneticButton';
+import { VoltSmoothScroll } from './energy/VoltSmoothScroll';
+import { VoltSlotWord } from './energy/VoltSlotWord';
+import { HeroEnergyScene } from './energy/scenes';
+import '@/styles/intelligent-energy.css';
+
+const SOLUTIONS = [
+  {
+    href: '/chatbot-inteligente',
+    title: 'Chatbot inteligente',
+    concept: 'Ventas y atención',
+    tags: ['WhatsApp 24/7', 'Captura de leads', 'Respuestas en segundos'],
+    video: '/media/forces/chatbot',
+  },
+  {
+    href: '/integraciones-meta',
+    title: 'Integraciones Meta',
+    concept: 'Canales oficiales',
+    tags: ['WhatsApp', 'Instagram', 'Facebook'],
+    video: '/media/forces/meta',
+    cover: '/media/forces/meta-cover.png',
+  },
+  {
+    href: '/automatizacion-turnos-consultas',
+    title: 'Turnos y casos',
+    concept: 'Reservas y tickets',
+    tags: ['Agenda automática', 'Recordatorios', 'Derivación'],
+    video: '/media/forces/turnos',
+  },
+  {
+    href: '/desarrollo-software-medida',
+    title: 'Software a medida',
+    concept: 'Plataformas propias',
+    tags: ['A tu operación', 'Integrado', 'Escalable'],
+    video: '/media/forces/medida',
+  },
+];
+
+const PROOFS = [
+  { value: '24/7', label: 'Atención continua sin saturación operativa' },
+  { value: 'Meta', label: 'Canales oficiales conectados a tu stack' },
+  { value: 'CRM', label: 'Leads sincronizados cuando están listos' },
+  { value: 'Custom', label: 'Software a medida cuando lo genérico no alcanza' },
+];
 
 export default function LandingPage() {
   return (
-    <MarketingShell>
-      <Hero />
-      <IntegrationsLogoBar />
-      <WhatWeDo />
-      <PlatformPreview />
-      <MainSolutions />
-      <IdealFor />
-      <Benefits />
-      <HowWeWork />
-      <FinalCTA
-        title="Convertí tus canales digitales en una operación inteligente"
-        subtitle="Hablemos sobre cómo Volt puede ayudarte a automatizar atención, ventas y procesos internos."
-        buttonLabel="Agendar demo"
-        buttonHref={DEMO_MAILTO}
-      />
-    </MarketingShell>
+    <VoltSmoothScroll>
+      <div className="ie">
+        <div className="ie-mesh" aria-hidden />
+        <div className="ie-atmosphere" aria-hidden />
+        <div className="ie-mesh-fade" aria-hidden />
+        <div className="ie-frame" aria-hidden />
+        <EnergyNav />
+        <Hero />
+        <Solutions />
+        <ProofStrip />
+        <FinalCTA />
+        <div className="ie-ticker" aria-hidden>
+          <span>Volt AI Agents © · Intelligent Energy · Automatización · Integraciones · Software</span>
+          <span>Volt AI Agents © · Intelligent Energy · Automatización · Integraciones · Software</span>
+        </div>
+        <EnergyFooter />
+      </div>
+    </VoltSmoothScroll>
+  );
+}
+
+function EnergyNav() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    document.body.style.overflow = open ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [open]);
+
+  return (
+    <>
+      <div className="ie-nav-shell">
+        <header className="ie-nav">
+          <Link href="/" className="ie-brand">
+            <img src="/logo_real_volt.svg" alt="" className="ie-brand-mark" width={18} height={18} />
+            volt
+          </Link>
+          <div className="ie-nav-links">
+            <Link href="#soluciones">Soluciones</Link>
+            <Link href="/sectores">Sectores</Link>
+            <Link href="/casos-de-uso">Casos</Link>
+            <Link href="/contacto">Contacto</Link>
+          </div>
+          <a href={PLATFORM_LOGIN} className="ie-nav-cta">
+            Acceder
+          </a>
+        </header>
+        <button
+          type="button"
+          className={`ie-burger${open ? ' is-open' : ''}`}
+          aria-label={open ? 'Contraer menú' : 'Abrir menú'}
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          {open ? <PanelRightClose size={18} strokeWidth={1.5} /> : <Menu size={18} />}
+        </button>
+      </div>
+
+      <div className={`ie-sidebar${open ? ' is-open' : ''}`} aria-hidden={!open}>
+        <button
+          type="button"
+          className="ie-sidebar-scrim"
+          aria-label="Cerrar menú"
+          onClick={() => setOpen(false)}
+        />
+        <aside className="ie-sidebar-panel">
+          <div className="ie-sidebar-top">
+            <p className="ie-sidebar-label">Menú</p>
+          </div>
+          <nav className="ie-sidebar-nav">
+            <Link href="#soluciones" onClick={() => setOpen(false)}>
+              Soluciones
+            </Link>
+            {NAV_LINKS.filter((l) => l.href !== '/').map((l) => (
+              <Link key={l.href} href={l.href} onClick={() => setOpen(false)}>
+                {l.label}
+              </Link>
+            ))}
+            {SOLUTION_LINKS.map((s) => (
+              <Link key={s.href} href={s.href} onClick={() => setOpen(false)}>
+                {s.label}
+              </Link>
+            ))}
+          </nav>
+          <a
+            href={PLATFORM_LOGIN}
+            className="ie-sidebar-cta"
+            onClick={() => setOpen(false)}
+          >
+            Acceder
+          </a>
+        </aside>
+      </div>
+    </>
   );
 }
 
 function Hero() {
+  const surgeApiRef = useRef<LiquidArchSurgeApi | null>(null);
+  const inside = useRef(false);
+
   return (
-    <section className="mkt-hero">
-      <HeroOrbs />
-
-      <div className="mkt-hero-inner">
-        <div className="mkt-badge">
-          <VoltLogo size={20} glow />
-          Inteligencia artificial para tu operación
-        </div>
-
-        <h1 className="mkt-hero-title">
-          <span>Automatizá tu atención, tus ventas y tus procesos con </span>
-          <span>inteligencia artificial</span>
+    <section
+      className="ie-hero"
+      onPointerEnter={() => {
+        if (inside.current) return;
+        inside.current = true;
+        surgeApiRef.current?.pulse();
+      }}
+      onPointerLeave={() => {
+        inside.current = false;
+      }}
+    >
+      <HeroEnergyScene surgeApiRef={surgeApiRef} />
+      <div className="ie-hero-veil" aria-hidden />
+      <div className="ie-hero-copy">
+        <div className="ie-kicker">Join the energy</div>
+        <h1 className="ie-hero-title">
+          Intelligent <VoltSlotWord />
         </h1>
-
-        <p className="mkt-hero-sub">
-          Creamos asistentes inteligentes, integraciones oficiales y soluciones tecnológicas a medida
-          para que tu empresa responda más rápido, capture más oportunidades y reduzca tareas operativas.
-        </p>
-
-        <div className="mkt-hero-btns landing-hero-btns">
-          <PrimaryButton href={DEMO_MAILTO} external>
-            Agendar una demo <ArrowRight size={18} />
-          </PrimaryButton>
-          <GhostButton href="#soluciones">Ver soluciones</GhostButton>
+        <p className="ie-hero-sub">Inteligencia que pone tu operación en movimiento.</p>
+        <div className="ie-hero-actions">
+          <a href={DEMO_MAILTO} className="ie-btn ie-btn-iris">
+            Agendar una demo <ArrowUpRight size={15} />
+          </a>
         </div>
       </div>
+    </section>
+  );
+}
 
-      <div
-        style={{
-          position: 'relative',
-          zIndex: 1,
-          marginTop: 56,
-          width: '100%',
-          maxWidth: 720,
-          padding: '0 24px',
-          animation: 'mkt-fade-up 0.8s ease-out 0.4s both',
+function Solutions() {
+  return (
+    <section className="ie-solutions-wrap" id="soluciones">
+      <div className="ie-section-label">Soluciones</div>
+      <h2 className="ie-section-title">Cuatro fuerzas.</h2>
+      <div className="ie-solutions">
+        {SOLUTIONS.map((s, i) => (
+          <ForceCard key={s.href} solution={s} index={i} />
+        ))}
+      </div>
+      <div className="ie-solutions-iris" aria-hidden />
+    </section>
+  );
+}
+
+const FORCE_CLIP_SEC = 5;
+
+function ForceCard({
+  solution: s,
+  index,
+}: {
+  solution: (typeof SOLUTIONS)[number];
+  index: number;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  const playClip = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.currentTime = 0;
+    void v.play().catch(() => undefined);
+  };
+
+  const stopClip = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.pause();
+    v.currentTime = 0;
+  };
+
+  return (
+    <Link
+      href={s.href}
+      className={`ie-glass-card${s.cover ? ' ie-glass-card--cover' : ''}`}
+      onPointerEnter={playClip}
+      onPointerLeave={stopClip}
+    >
+      {s.cover ? (
+        <img className="ie-glass-cover" src={s.cover} alt="" aria-hidden />
+      ) : null}
+      <video
+        ref={videoRef}
+        className="ie-glass-video"
+        muted
+        playsInline
+        preload="metadata"
+        aria-hidden
+        onTimeUpdate={(e) => {
+          const v = e.currentTarget;
+          if (v.currentTime >= FORCE_CLIP_SEC) v.currentTime = 0;
         }}
       >
-        <ChatMockup variant="commerce" />
-      </div>
-    </section>
+        <source src={`${s.video}.webm`} type="video/webm" />
+        <source src={`${s.video}.mp4`} type="video/mp4" />
+      </video>
+      <span className="ie-glass-video-shade" aria-hidden />
+      <span className="ie-glass-badge">{String(index + 1).padStart(2, '0')}</span>
+      <span className="ie-glass-foot">
+        <span className="ie-card-concept">{s.concept}</span>
+        <h3>{s.title}</h3>
+        <ul className="ie-glass-tags">
+          {s.tags.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
+      </span>
+    </Link>
   );
 }
 
-function PlatformPreview() {
+function ProofStrip() {
+  const loop = [...PROOFS, ...PROOFS];
   return (
-    <section className="mkt-section">
-      <div style={{ maxWidth: 900, margin: '0 auto', textAlign: 'center' }}>
-        <SectionHeader
-          badge="Plataforma"
-          title="Todo tu negocio en un solo panel"
-          subtitle="Conversaciones, clientes, métricas y configuración del bot en una interfaz pensada para equipos comerciales y de atención."
-        />
-        <div style={{ marginTop: 48 }}>
-          <DashboardMockup />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function WhatWeDo() {
-  const areas = [
-    'Asistentes virtuales para ventas y atención.',
-    'Integraciones con WhatsApp, Instagram, Facebook y sistemas internos.',
-    'Desarrollo de software a medida para procesos específicos.',
-  ];
-
-  return (
-    <SplitSection
-      visual={<FeatureCardsRow />}
-      visualPosition="right"
-    >
-      <div>
-        <SectionHeader
-          badge="Qué hacemos"
-          title="Tecnología para empresas que quieren vender, atender y operar mejor"
-          subtitle="En Volt desarrollamos soluciones basadas en inteligencia artificial, automatización e integraciones digitales para transformar la manera en que las empresas se comunican con sus clientes y gestionan sus procesos internos."
-          align="left"
-        />
-        <p
+    <section className="ie-proof">
+      <div className="ie-proof-head">
+        <h2>Qué cambia en tu operación</h2>
+        <Link
+          href="/casos-de-uso"
           style={{
-            fontSize: 15,
+            color: 'var(--ie-violet-soft)',
+            fontSize: 12,
             fontWeight: 600,
-            color: 'var(--color-text)',
-            marginTop: 32,
-            marginBottom: 16,
+            letterSpacing: '0.08em',
+            textTransform: 'uppercase',
           }}
         >
-          Trabajamos sobre tres grandes áreas:
-        </p>
-        <ul style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {areas.map((a, i) => (
-            <li
-              key={i}
-              style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: 12,
-                padding: '16px 20px',
-                borderRadius: 'var(--radius-lg)',
-                background: 'var(--color-surface)',
-                border: '1px solid var(--color-border)',
-                fontSize: 15,
-                color: 'var(--color-text-secondary)',
-                lineHeight: 1.5,
-              }}
-            >
-              <VoltLogo size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-              {a}
-            </li>
-          ))}
-        </ul>
+          Ver casos
+        </Link>
       </div>
-    </SplitSection>
-  );
-}
-
-function MainSolutions() {
-  const solutions = [
-    {
-      icon: <Bot size={24} />,
-      color: '#8b5cf6',
-      title: 'Chatbot Inteligente para Ventas y Atención',
-      desc: 'Automatizá conversaciones, respondé consultas frecuentes, calificá prospectos y convertí cada mensaje en una oportunidad comercial.',
-      href: '/chatbot-inteligente',
-    },
-    {
-      icon: <MessageSquare size={24} />,
-      color: '#67e8f9',
-      title: 'Integraciones con Meta',
-      desc: 'Conectá WhatsApp, Instagram y Facebook con sistemas internos, CRMs, automatizaciones y flujos conversacionales inteligentes.',
-      href: '/integraciones-meta',
-    },
-    {
-      icon: <Calendar size={24} />,
-      color: '#34d399',
-      title: 'Automatización de Turnos y Casos',
-      desc: 'Gestioná reservas, confirmaciones, consultas, tickets y derivaciones sin depender de procesos manuales repetitivos.',
-      href: '/automatizacion-turnos-consultas',
-    },
-    {
-      icon: <Code2 size={24} />,
-      color: '#e879f9',
-      title: 'Desarrollo de Software a Medida',
-      desc: 'Diseñamos plataformas, sistemas internos, dashboards, CRMs e integraciones adaptadas a la forma real en que opera tu negocio.',
-      href: '/desarrollo-software-medida',
-    },
-  ];
-
-  return (
-    <section id="soluciones" className="mkt-section">
-      <div className="mkt-section-inner">
-        <SectionHeader
-          badge="Soluciones"
-          title="Soluciones principales"
-          subtitle="Cada área de Volt está pensada para resolver un problema concreto de tu operación comercial y administrativa."
-        />
-        <div className="mkt-grid-2 landing-grid-2" style={{ marginTop: 60 }}>
-          {solutions.map((s, i) => (
-            <div
-              key={i}
-              className="mkt-glass-card landing-card"
-              style={{
-                padding: 32,
-                display: 'flex',
-                flexDirection: 'column',
-                height: '100%',
-              }}
-            >
-              <div
-                style={{
-                  width: 48,
-                  height: 48,
-                  borderRadius: 'var(--radius-md)',
-                  background: `${s.color}15`,
-                  border: `1px solid ${s.color}30`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: s.color,
-                  marginBottom: 20,
-                }}
-              >
-                {s.icon}
-              </div>
-              <h3 style={{ fontSize: 18, fontWeight: 700, marginBottom: 12, color: '#fff', lineHeight: 1.3 }}>
-                {s.title}
-              </h3>
-              <p
-                style={{
-                  fontSize: 14,
-                  lineHeight: 1.65,
-                  color: 'var(--color-text-secondary)',
-                  marginBottom: 24,
-                  flex: 1,
-                }}
-              >
-                {s.desc}
-              </p>
-              <TextLink href={s.href}>Ver solución</TextLink>
-            </div>
-          ))}
-        </div>
-        <div style={{ marginTop: 32, textAlign: 'center' }}>
-          <p style={{ fontSize: 14, color: 'var(--color-text-muted)' }}>
-            También podés explorar por industria en{' '}
-            <a href="/sectores" style={{ color: 'var(--color-primary-hover)', fontWeight: 600 }}>
-              Sectores
-            </a>
-          </p>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function IdealFor() {
-  return (
-    <section className="mkt-section">
-      <div style={{ maxWidth: 1000, margin: '0 auto' }}>
-        <SectionHeader
-          badge="Para quién"
-          title="Para quién es Volt"
-          subtitle="Ideal para organizaciones que necesitan escalar atención, ventas y procesos sin sumar carga operativa."
-        />
-        <div
-          className="landing-grid-4"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: 16,
-            marginTop: 48,
-          }}
-        >
-          {IDEAL_FOR.map((item, i) => (
-            <div
-              key={i}
-              className="landing-card"
-              style={{
-                padding: '18px 20px',
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--color-surface)',
-                border: '1px solid var(--color-border)',
-                fontSize: 14,
-                fontWeight: 500,
-                color: 'var(--color-text-secondary)',
-                textAlign: 'center',
-                transition: 'all 0.25s',
-              }}
-            >
-              {item}
-            </div>
+      <div className="ie-proof-marquee">
+        <div className="ie-proof-track ie-proof-track--marquee">
+          {loop.map((p, i) => (
+            <article key={`${p.value}-${i}`} className="ie-proof-card">
+              <strong>{p.value}</strong>
+              <span>{p.label}</span>
+            </article>
           ))}
         </div>
       </div>
@@ -309,90 +302,48 @@ function IdealFor() {
   );
 }
 
-function Benefits() {
+function FinalCTA() {
   return (
-    <SplitSection
-      visual={<ChatMockup variant="leads" />}
-      visualPosition="left"
-      alt
-    >
+    <section className="ie-cta">
+      <h2>Llevémoslo a tu empresa</h2>
+      <p>
+        Contanos cómo operás hoy. Diseñamos el agente, los canales y el sistema para que tu
+        empresa gane tiempo — y oportunidades.
+      </p>
+      <div className="ie-hero-actions">
+        <VoltMagneticButton href={DEMO_MAILTO} className="ie-btn ie-btn-primary">
+          Agendar una demo <ArrowUpRight size={15} />
+        </VoltMagneticButton>
+        <Link href="/contacto" className="ie-btn ie-btn-ghost">
+          Contacto
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+function EnergyFooter() {
+  return (
+    <footer className="ie-footer">
       <div>
-        <SectionHeader
-          badge="Beneficios"
-          title="Menos tareas manuales. Más velocidad. Más oportunidades."
-          subtitle="Automatizar no es reemplazar personas: es liberar tiempo para lo que realmente importa."
-          align="left"
-        />
-        <ul style={{ listStyle: 'none', padding: 0, marginTop: 32, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {GENERAL_BENEFITS.map((b, i) => (
-            <li
-              key={i}
-              style={{
-                padding: '14px 18px',
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--color-surface)',
-                border: '1px solid var(--color-border)',
-                fontSize: 15,
-                color: 'var(--color-text-secondary)',
-              }}
-            >
-              {b}
-            </li>
-          ))}
-        </ul>
+        <strong>Volt</strong>
+        <p>IA y automatización para empresas.</p>
+        <p style={{ marginTop: 8 }}>Corrientes, Argentina</p>
       </div>
-    </SplitSection>
-  );
-}
-
-function HowWeWork() {
-  return (
-    <section className="mkt-section">
-      <div style={{ maxWidth: 1000, margin: '0 auto' }}>
-        <SectionHeader
-          badge="Proceso"
-          title="Cómo trabajamos"
-          subtitle="Un enfoque claro desde el diagnóstico hasta la optimización continua."
-        />
-        <div
-          className="landing-steps"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-            gap: 20,
-            marginTop: 56,
-          }}
-        >
-          {WORK_STEPS.map((step, i) => (
-            <div
-              key={i}
-              className="landing-card"
-              style={{
-                padding: 24,
-                borderRadius: 'var(--radius-lg)',
-                background: 'var(--color-surface)',
-                border: '1px solid var(--color-border)',
-                transition: 'all 0.25s',
-              }}
-            >
-              <div
-                style={{
-                  fontSize: 36,
-                  fontWeight: 900,
-                  letterSpacing: '-0.04em',
-                  background: 'linear-gradient(135deg, rgba(139,92,246,0.35), rgba(232,121,249,0.15))',
-                  WebkitBackgroundClip: 'text',
-                  WebkitTextFillColor: 'transparent',
-                  marginBottom: 12,
-                }}
-              >
-                {String(i + 1).padStart(2, '0')}
-              </div>
-              <p style={{ fontSize: 14, lineHeight: 1.55, color: 'var(--color-text-secondary)' }}>{step}</p>
-            </div>
-          ))}
-        </div>
+      <div className="col">
+        <strong>Site</strong>
+        {NAV_LINKS.map((l) => (
+          <Link key={l.href} href={l.href}>
+            {l.label}
+          </Link>
+        ))}
       </div>
-    </section>
+      <div className="col">
+        <strong>Legal</strong>
+        <Link href="/privacy">Privacidad</Link>
+        <span>CUIT 20-39196909-5</span>
+        <a href="mailto:pradoignacio.utn@icloud.com">pradoignacio.utn@icloud.com</a>
+      </div>
+    </footer>
   );
 }

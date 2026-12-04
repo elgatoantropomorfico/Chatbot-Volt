@@ -98,6 +98,20 @@ enum SaleStatus {
   cancelled
 }
 
+enum WebSyncTrigger {
+  cron
+  manual
+  system
+}
+
+enum WebSyncRunStatus {
+  running
+  success
+  partial
+  failed
+  skipped_no_changes
+}
+
 enum LeadRequestStatus {
   in_progress
   completed
@@ -165,6 +179,8 @@ model Tenant {
   bookingBlocks     BookingBlock[]
   bookingPriceRules BookingPriceRule[]
   appointments      Appointment[]
+  webContext        TenantWebContext?
+  webSyncRuns       WebSyncRun[]
 
   @@map("tenants")
 }
@@ -693,4 +709,48 @@ model AppointmentStatusHistory {
 
   @@index([appointmentId, createdAt])
   @@map("appointment_status_history")
+}
+
+/// Snapshot de contexto web scrapado (Unibera / otros) por tenant
+model TenantWebContext {
+  tenantId            String    @id @map("tenant_id")
+  enabled             Boolean   @default(true)
+  sourceBaseUrl       String    @default("https://www.unibera.edu.ar") @map("source_base_url")
+  whitelistJson       Json      @map("whitelist_json")
+  webContextMarkdown  String?   @map("web_context_markdown") @db.Text
+  webCatalogJson      Json?     @map("web_catalog_json")
+  contentHash         String?   @map("content_hash")
+  lastSyncedAt        DateTime? @map("last_synced_at")
+  lastSyncStatus      String?   @map("last_sync_status")
+  lastSyncError       String?   @map("last_sync_error")
+  lastTriggeredBy     String?   @map("last_triggered_by")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("tenant_web_contexts")
+}
+
+/// Historial de ejecuciones del sync web (cron / manual)
+model WebSyncRun {
+  id                 String            @id @default(cuid())
+  tenantId           String            @map("tenant_id")
+  triggeredBy        WebSyncTrigger    @map("triggered_by")
+  triggeredByUserId  String?           @map("triggered_by_user_id")
+  startedAt          DateTime          @default(now()) @map("started_at")
+  finishedAt         DateTime?         @map("finished_at")
+  status             WebSyncRunStatus  @default(running)
+  pagesFetched       Int               @default(0) @map("pages_fetched")
+  pagesChanged       Int               @default(0) @map("pages_changed")
+  pdfsFound          Int               @default(0) @map("pdfs_found")
+  contentHashBefore  String?           @map("content_hash_before")
+  contentHashAfter   String?           @map("content_hash_after")
+  errorSummary       String?           @map("error_summary")
+  detailsJson        Json?             @map("details_json")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, startedAt])
+  @@map("web_sync_runs")
 }
