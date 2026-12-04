@@ -109,13 +109,23 @@ function SectorField() {
         scrollTrigger: {
           trigger: root.current,
           start: 'top top',
-          end: () => `+=${window.innerHeight * total * 1.05}`,
+          end: () => `+=${window.innerHeight * (total - 1)}`,
           pin: stage.current,
-          scrub: 0.7,
+          scrub: 0.12,
+          snap: {
+            snapTo: (value: number) => {
+              const steps = total - 1;
+              return Math.round(value * steps) / steps;
+            },
+            duration: { min: 0.08, max: 0.22 },
+            ease: 'power1.out',
+            directional: true,
+          },
           anticipatePin: 1,
           invalidateOnRefresh: true,
           onUpdate: (self) => {
-            const i = Math.min(total - 1, Math.floor(self.progress * total + 0.001));
+            const steps = total - 1;
+            const i = Math.min(total - 1, Math.max(0, Math.round(self.progress * steps)));
             setActive((prev) => (prev === i ? prev : i));
           },
         },
@@ -163,7 +173,7 @@ function SectorField() {
       setActive(i);
       return;
     }
-    const progress = (i + 0.15) / SECTORS.length;
+    const progress = i / Math.max(1, SECTORS.length - 1);
     const y = st.start + (st.end - st.start) * progress;
     const lenis = (window as unknown as { __voltLenis?: { scrollTo: (v: number, o?: object) => void } })
       .__voltLenis;
