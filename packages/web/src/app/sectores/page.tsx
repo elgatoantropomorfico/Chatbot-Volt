@@ -266,7 +266,15 @@ function SectorField() {
             <br />
             <em>duele el tiempo</em>
           </h1>
+          <div
+            className={`ie-field-select ${detailPhase === 'out' ? 'is-out' : 'is-in'}`}
+            aria-hidden
+          >
+            <span className="ie-field-select-num">{sector.num}</span>
+          </div>
         </header>
+
+        <div className="ie-field-shade" aria-hidden />
 
         <div className="ie-field-body">
           <div className={`ie-field-detail ${detailPhase === 'out' ? 'is-out' : 'is-in'}`}>

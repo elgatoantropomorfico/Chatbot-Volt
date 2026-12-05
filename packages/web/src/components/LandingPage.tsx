@@ -53,6 +53,12 @@ const PROOFS = [
   { value: 'Meta', label: 'Canales oficiales conectados a tu stack' },
   { value: 'CRM', label: 'Leads sincronizados cuando están listos' },
   { value: 'Custom', label: 'Software a medida cuando lo genérico no alcanza' },
+  { value: 'WhatsApp', label: 'Respuestas en segundos en el canal donde ya te escriben' },
+  { value: 'Turnos', label: 'Reservas, confirmaciones y recordatorios sin fricción' },
+  { value: 'Leads', label: 'Calificación automática y derivación al equipo correcto' },
+  { value: 'Ops', label: 'Menos tareas repetitivas, más foco en cerrar' },
+  { value: 'Omni', label: 'Instagram, Facebook y WhatsApp en un solo flujo' },
+  { value: 'Data', label: 'Métricas claras de conversación y conversión' },
 ];
 
 export default function LandingPage() {
@@ -214,25 +220,57 @@ function ForceCard({
   index: number;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const cardRef = useRef<HTMLAnchorElement>(null);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 900px)');
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
 
   const playClip = () => {
     const v = videoRef.current;
     if (!v) return;
-    v.currentTime = 0;
+    if (!isMobile) v.currentTime = 0;
     void v.play().catch(() => undefined);
   };
 
   const stopClip = () => {
+    if (isMobile) return;
     const v = videoRef.current;
     if (!v) return;
     v.pause();
     v.currentTime = 0;
   };
 
+  // Mobile: autoplay cuando la card entra en viewport (no hay hover)
+  useEffect(() => {
+    if (!isMobile) return;
+    const el = cardRef.current;
+    const v = videoRef.current;
+    if (!el || !v || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          void v.play().catch(() => undefined);
+        } else {
+          v.pause();
+        }
+      },
+      { threshold: 0.35 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [isMobile]);
+
   return (
     <Link
+      ref={cardRef}
       href={s.href}
-      className={`ie-glass-card${s.cover ? ' ie-glass-card--cover' : ''}`}
+      className={`ie-glass-card${s.cover ? ' ie-glass-card--cover' : ''}${isMobile ? ' is-mobile-play' : ''}`}
       onPointerEnter={playClip}
       onPointerLeave={stopClip}
     >
@@ -244,9 +282,11 @@ function ForceCard({
         className="ie-glass-video"
         muted
         playsInline
-        preload="metadata"
+        loop={isMobile}
+        preload={isMobile ? 'auto' : 'metadata'}
         aria-hidden
         onTimeUpdate={(e) => {
+          if (isMobile) return;
           const v = e.currentTarget;
           if (v.currentTime >= FORCE_CLIP_SEC) v.currentTime = 0;
         }}

@@ -33,8 +33,12 @@ export function HeroEnergyScene({
         ...DEFAULT_LIQUID_ARCH_PRESET,
         scale: DEFAULT_LIQUID_ARCH_PRESET.scale * 0.92,
         positionY: DEFAULT_LIQUID_ARCH_PRESET.positionY + 0.35,
+        showFilaments: false,
       }
-    : DEFAULT_LIQUID_ARCH_PRESET;
+    : {
+        ...DEFAULT_LIQUID_ARCH_PRESET,
+        showFilaments: false,
+      };
 
   return (
     <VoltEnergyCanvas
