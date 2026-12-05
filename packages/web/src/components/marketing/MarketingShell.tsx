@@ -96,14 +96,17 @@ function MarketingNavbar() {
             <p className="ie-sidebar-label">Menú</p>
           </div>
           <nav className="ie-sidebar-nav">
+            <Link href="/#soluciones" onClick={() => setMobileOpen(false)}>
+              Soluciones
+            </Link>
+            {NAV_LINKS.filter((l) => l.href !== '/').map((l) => (
+              <Link key={l.href} href={l.href} onClick={() => setMobileOpen(false)}>
+                {l.label}
+              </Link>
+            ))}
             {SOLUTION_LINKS.map((s) => (
               <Link key={s.href} href={s.href} onClick={() => setMobileOpen(false)}>
                 {s.label}
-              </Link>
-            ))}
-            {NAV_LINKS.map((l) => (
-              <Link key={l.href} href={l.href} onClick={() => setMobileOpen(false)}>
-                {l.label}
               </Link>
             ))}
           </nav>

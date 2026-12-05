@@ -210,7 +210,7 @@ function Solutions() {
   );
 }
 
-const FORCE_CLIP_SEC = 5;
+const FORCE_CLIP_SEC = 2.5;
 
 function ForceCard({
   solution: s,
@@ -221,21 +221,44 @@ function ForceCard({
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const cardRef = useRef<HTMLAnchorElement>(null);
+  const armed = useRef(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 900px)');
+    const mq = window.matchMedia('(max-width: 980px)');
     const update = () => setIsMobile(mq.matches);
     update();
     mq.addEventListener('change', update);
     return () => mq.removeEventListener('change', update);
   }, []);
 
+  const ensureSrc = () => {
+    const v = videoRef.current;
+    if (!v || armed.current) return;
+    armed.current = true;
+    // Fuentes on-demand: evita 4 downloads en paralelo al montar
+    if (!v.querySelector('source')) {
+      const webm = document.createElement('source');
+      webm.src = `${s.video}.webm`;
+      webm.type = 'video/webm';
+      const mp4 = document.createElement('source');
+      mp4.src = `${s.video}.mp4`;
+      mp4.type = 'video/mp4';
+      v.appendChild(webm);
+      v.appendChild(mp4);
+    }
+    v.load();
+  };
+
   const playClip = () => {
     const v = videoRef.current;
     if (!v) return;
+    ensureSrc();
     if (!isMobile) v.currentTime = 0;
-    void v.play().catch(() => undefined);
+    const go = () => void v.play().catch(() => undefined);
+    if (v.readyState >= 2) go();
+    else v.addEventListener('canplay', go, { once: true });
   };
 
   const stopClip = () => {
@@ -246,31 +269,45 @@ function ForceCard({
     v.currentTime = 0;
   };
 
-  // Mobile: autoplay cuando la card entra en viewport (no hay hover)
+  // Mobile: precarga al acercarse y autoplay al entrar (sin hover)
   useEffect(() => {
     if (!isMobile) return;
     const el = cardRef.current;
     const v = videoRef.current;
     if (!el || !v || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(
+
+    const warm = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) ensureSrc();
+      },
+      { rootMargin: '220px 0px', threshold: 0.01 },
+    );
+    const playIo = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          void v.play().catch(() => undefined);
+          ensureSrc();
+          const go = () => void v.play().catch(() => undefined);
+          if (v.readyState >= 2) go();
+          else v.addEventListener('canplay', go, { once: true });
         } else {
           v.pause();
         }
       },
-      { threshold: 0.35 },
+      { threshold: 0.12, rootMargin: '40px 0px' },
     );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [isMobile]);
+    warm.observe(el);
+    playIo.observe(el);
+    return () => {
+      warm.disconnect();
+      playIo.disconnect();
+    };
+  }, [isMobile, s.video]);
 
   return (
     <Link
       ref={cardRef}
       href={s.href}
-      className={`ie-glass-card${s.cover ? ' ie-glass-card--cover' : ''}${isMobile ? ' is-mobile-play' : ''}`}
+      className={`ie-glass-card${s.cover ? ' ie-glass-card--cover' : ''}${isMobile ? ' is-mobile-play' : ''}${ready ? ' is-video-ready' : ''}`}
       onPointerEnter={playClip}
       onPointerLeave={stopClip}
     >
@@ -282,18 +319,16 @@ function ForceCard({
         className="ie-glass-video"
         muted
         playsInline
-        loop={isMobile}
-        preload={isMobile ? 'auto' : 'metadata'}
+        loop
+        preload="none"
         aria-hidden
+        onCanPlay={() => setReady(true)}
         onTimeUpdate={(e) => {
           if (isMobile) return;
           const v = e.currentTarget;
           if (v.currentTime >= FORCE_CLIP_SEC) v.currentTime = 0;
         }}
-      >
-        <source src={`${s.video}.webm`} type="video/webm" />
-        <source src={`${s.video}.mp4`} type="video/mp4" />
-      </video>
+      />
       <span className="ie-glass-video-shade" aria-hidden />
       <span className="ie-glass-badge">{String(index + 1).padStart(2, '0')}</span>
       <span className="ie-glass-foot">

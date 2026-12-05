@@ -142,7 +142,8 @@ function SectorField() {
       }).to(
         ring.current,
         {
-          rotate: 360 * (1 - 1 / total),
+          // Negativo: el nodo activo siempre cae en las 12 (pico del tambor)
+          rotate: -360 * (1 - 1 / total),
           ease: 'none',
           duration: total,
         },
@@ -261,26 +262,27 @@ function SectorField() {
 
         <header className="ie-field-intro">
           <p className="ie-kicker">Sectores</p>
-          <h1>
+          <h1 className="ie-field-intro-title">
             Operamos donde
             <br />
             <em>duele el tiempo</em>
           </h1>
-          <div
-            className={`ie-field-select ${detailPhase === 'out' ? 'is-out' : 'is-in'}`}
-            aria-hidden
-          >
-            <span className="ie-field-select-num">{sector.num}</span>
-          </div>
         </header>
 
         <div className="ie-field-shade" aria-hidden />
 
         <div className="ie-field-body">
           <div className={`ie-field-detail ${detailPhase === 'out' ? 'is-out' : 'is-in'}`}>
-            <span className="ie-field-num">{sector.num}</span>
+            <span className="ie-field-num" aria-hidden>
+              {sector.num}
+            </span>
             <p className="ie-field-tag">{sector.tag}</p>
-            <h2>{sector.title}</h2>
+            <h2>
+              <span className="ie-field-watermark" aria-hidden>
+                {sector.num}
+              </span>
+              {sector.title}
+            </h2>
             <p className="ie-field-desc">{sector.desc}</p>
             <ul className="ie-field-points">
               {sector.points.map((p) => (

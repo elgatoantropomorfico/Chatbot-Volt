@@ -21,18 +21,18 @@ export function HeroEnergyScene({
 }: {
   surgeApiRef?: MutableRefObject<LiquidArchSurgeApi | null>;
 }) {
-  const mobile = useIsMobileEnergy();
+  const mobile = useIsMobileEnergy(980);
   const cam = DEFAULT_LIQUID_ARCH_CAMERA;
-  // Mobile portrait: FOV más alto para que entre el arco completo (sin inset lateral)
+  // Mobile: más zoom / menos FOV para que el arco llene el hero
   const camPos: [number, number, number] = mobile
-    ? [cam.x, cam.y - 0.15, cam.z + 2.8]
+    ? [cam.x, cam.y - 0.05, cam.z + 0.6]
     : [cam.x, cam.y, cam.z];
-  const camFov = mobile ? Math.min(62, cam.fov + 12) : cam.fov;
+  const camFov = mobile ? Math.min(52, cam.fov + 4) : cam.fov;
   const archParams = mobile
     ? {
         ...DEFAULT_LIQUID_ARCH_PRESET,
-        scale: DEFAULT_LIQUID_ARCH_PRESET.scale * 0.92,
-        positionY: DEFAULT_LIQUID_ARCH_PRESET.positionY + 0.35,
+        scale: DEFAULT_LIQUID_ARCH_PRESET.scale * 1.12,
+        positionY: DEFAULT_LIQUID_ARCH_PRESET.positionY + 0.1,
         showFilaments: false,
       }
     : {
