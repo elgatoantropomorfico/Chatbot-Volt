@@ -2140,12 +2140,20 @@ a.ie-bento-card:hover {
   .ie-slot-viewport {
     max-width: none;
   }
+  /* Miniatura visible hasta que el video esté listo; luego crossfade */
+  .ie-glass-card.is-mobile-play .ie-glass-cover {
+    opacity: 0.72;
+  }
+  .ie-glass-card.is-mobile-play.is-video-ready .ie-glass-cover {
+    opacity: 0;
+  }
   .ie-glass-card.is-mobile-play .ie-glass-video,
   .ie-glass-card.is-mobile-play.ie-glass-card--cover .ie-glass-video {
-    opacity: 0.42;
-  }
-  .ie-glass-card.is-mobile-play .ie-glass-cover {
     opacity: 0;
+  }
+  .ie-glass-card.is-mobile-play.is-video-ready .ie-glass-video,
+  .ie-glass-card.is-mobile-play.is-video-ready.ie-glass-card--cover .ie-glass-video {
+    opacity: 0.42;
   }
   .ie-hero .ie-hero-sub {
     margin: 0 auto;

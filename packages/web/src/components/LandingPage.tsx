@@ -23,6 +23,7 @@ const SOLUTIONS = [
     concept: 'Ventas y atención',
     tags: ['WhatsApp 24/7', 'Captura de leads', 'Respuestas en segundos'],
     video: '/media/forces/chatbot',
+    cover: '/media/forces/chatbot-cover.jpg',
   },
   {
     href: '/integraciones-meta',
@@ -38,6 +39,7 @@ const SOLUTIONS = [
     concept: 'Reservas y tickets',
     tags: ['Agenda automática', 'Recordatorios', 'Derivación'],
     video: '/media/forces/turnos',
+    cover: '/media/forces/turnos-cover.jpg',
   },
   {
     href: '/desarrollo-software-medida',
@@ -45,6 +47,7 @@ const SOLUTIONS = [
     concept: 'Plataformas propias',
     tags: ['A tu operación', 'Integrado', 'Escalable'],
     video: '/media/forces/medida',
+    cover: '/media/forces/medida-cover.jpg',
   },
 ];
 
@@ -273,9 +276,8 @@ function ForceCard({
     v.currentTime = 0;
   };
 
-  // Mobile: precarga al acercarse y autoplay al entrar (sin hover)
+  // Desktop + mobile: precarga al acercarse. Mobile además autoplay al entrar.
   useEffect(() => {
-    if (!isMobile) return;
     const el = cardRef.current;
     const v = videoRef.current;
     if (!el || !v || typeof IntersectionObserver === 'undefined') return;
@@ -284,26 +286,31 @@ function ForceCard({
       ([entry]) => {
         if (entry.isIntersecting) ensureSrc();
       },
-      { rootMargin: '220px 0px', threshold: 0.01 },
-    );
-    const playIo = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          ensureSrc();
-          const go = () => void v.play().catch(() => undefined);
-          if (v.readyState >= 2) go();
-          else v.addEventListener('canplay', go, { once: true });
-        } else {
-          v.pause();
-        }
-      },
-      { threshold: 0.12, rootMargin: '40px 0px' },
+      { rootMargin: '280px 0px', threshold: 0.01 },
     );
     warm.observe(el);
-    playIo.observe(el);
+
+    let playIo: IntersectionObserver | undefined;
+    if (isMobile) {
+      playIo = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) {
+            ensureSrc();
+            const go = () => void v.play().catch(() => undefined);
+            if (v.readyState >= 2) go();
+            else v.addEventListener('canplay', go, { once: true });
+          } else {
+            v.pause();
+          }
+        },
+        { threshold: 0.12, rootMargin: '40px 0px' },
+      );
+      playIo.observe(el);
+    }
+
     return () => {
       warm.disconnect();
-      playIo.disconnect();
+      playIo?.disconnect();
     };
   }, [isMobile, s.video]);
 
@@ -311,21 +318,21 @@ function ForceCard({
     <Link
       ref={cardRef}
       href={s.href}
-      className={`ie-glass-card${s.cover ? ' ie-glass-card--cover' : ''}${isMobile ? ' is-mobile-play' : ''}${ready ? ' is-video-ready' : ''}`}
+      className={`ie-glass-card ie-glass-card--cover${isMobile ? ' is-mobile-play' : ''}${ready ? ' is-video-ready' : ''}`}
       onPointerEnter={playClip}
       onPointerLeave={stopClip}
     >
-      {s.cover ? (
-        <img className="ie-glass-cover" src={s.cover} alt="" aria-hidden />
-      ) : null}
+      <img className="ie-glass-cover" src={s.cover} alt="" aria-hidden loading="lazy" />
       <video
         ref={videoRef}
         className="ie-glass-video"
         muted
         playsInline
         loop
-        preload="none"
+        preload="metadata"
+        poster={s.cover}
         aria-hidden
+        onLoadedData={() => setReady(true)}
         onCanPlay={() => setReady(true)}
         onTimeUpdate={(e) => {
           if (isMobile) return;
