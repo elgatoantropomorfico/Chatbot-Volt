@@ -2436,20 +2436,24 @@ html.ie-field-locked .ie-ticker {
     rotate(calc(var(--a) * -1 + var(--counter, 0deg)));
 }
 .ie-field-node-face {
+  --grow: 1;
   display: grid;
   place-items: center;
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid color-mix(in srgb, var(--node-hue) 35%, rgba(255, 255, 255, 0.14));
   background: rgba(10, 10, 14, 0.78);
   backdrop-filter: blur(14px);
   color: var(--node-hue, rgba(255, 255, 255, 0.8));
+  transform: scale(var(--grow));
+  transform-origin: 50% 50%;
   transition:
-    transform 0.35s ease,
-    border-color 0.35s ease,
-    box-shadow 0.35s ease,
-    background 0.35s ease;
+    transform 0.9s cubic-bezier(0.76, 0, 0.24, 1),
+    border-color 0.9s cubic-bezier(0.76, 0, 0.24, 1),
+    box-shadow 0.9s cubic-bezier(0.76, 0, 0.24, 1),
+    background 0.9s cubic-bezier(0.76, 0, 0.24, 1),
+    text-shadow 0.9s cubic-bezier(0.76, 0, 0.24, 1);
 }
 .ie-field-node-face b {
   font-size: 15px;
@@ -2457,13 +2461,14 @@ html.ie-field-locked .ie-ticker {
   letter-spacing: 0.04em;
   line-height: 1;
 }
+/* Crece concéntrico con SU color de sector — no hereda el violeta global */
 .ie-field-node.is-on .ie-field-node-face {
-  transform: scale(1.18);
-  border-color: color-mix(in srgb, var(--field-hue) 70%, #fff);
-  background: color-mix(in srgb, var(--field-hue) 22%, rgba(10, 10, 14, 0.85));
+  --grow: 1.16;
+  border-color: color-mix(in srgb, var(--node-hue) 75%, #fff);
+  background: color-mix(in srgb, var(--node-hue) 22%, rgba(10, 10, 14, 0.85));
   box-shadow:
-    0 0 0 6px color-mix(in srgb, var(--field-hue) 18%, transparent),
-    0 0 36px color-mix(in srgb, var(--field-hue) 45%, transparent);
+    0 0 0 5px color-mix(in srgb, var(--node-hue) 20%, transparent),
+    0 0 28px color-mix(in srgb, var(--node-hue) 42%, transparent);
   color: var(--node-hue, #fff);
   text-shadow: 0 0 12px color-mix(in srgb, var(--node-hue) 45%, transparent);
 }
@@ -2641,13 +2646,9 @@ html.ie-field-locked .ie-ticker {
     height: 100svh;
     --drum-size: min(96vw, 400px);
     --drum-orbit: calc(var(--drum-size) / 2 - 34px);
-    /*
-     * Artboard del tambor: el overflow:hidden recorta como un mask.
-     * El nodo activo + scale + box-shadow (~40px de halo) necesitan
-     * margen arriba del pico — si el raster es chico, se come el glow.
-     */
-    --drum-halo: 44px;
-    --drum-inset: calc(var(--drum-halo) + 8px);
+    /* Más margen: scale 1.16 + halo ~28px seguían rozando el clip */
+    --drum-halo: 56px;
+    --drum-inset: calc(var(--drum-halo) + 12px);
     --drum-clip: calc(var(--drum-size) * 0.5 + var(--drum-inset));
   }
   .ie-field-stage {
@@ -2732,7 +2733,9 @@ html.ie-field-locked .ie-ticker {
     font-weight: 600;
     letter-spacing: -0.08em;
     line-height: 0.85;
-    color: color-mix(in srgb, var(--field-hue) 18%, transparent);
+    /* Mismo hue del sector activo / nodo del tambor */
+    color: color-mix(in srgb, var(--field-hue) 28%, transparent);
+    transition: color 0.9s cubic-bezier(0.76, 0, 0.24, 1);
     pointer-events: none;
     user-select: none;
   }
@@ -2800,11 +2803,10 @@ html.ie-field-locked .ie-ticker {
     height: 56px;
   }
   .ie-field-arena--mobile .ie-field-node.is-on .ie-field-node-face {
-    transform: scale(1.1);
-    /* Halo contenido: no se come el borde del artboard */
+    --grow: 1.14;
     box-shadow:
-      0 0 0 5px color-mix(in srgb, var(--field-hue) 18%, transparent),
-      0 0 22px color-mix(in srgb, var(--field-hue) 40%, transparent);
+      0 0 0 5px color-mix(in srgb, var(--node-hue) 20%, transparent),
+      0 0 24px color-mix(in srgb, var(--node-hue) 40%, transparent);
   }
   .ie-field-rail {
     left: 10px;

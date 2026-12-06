@@ -110,6 +110,8 @@ function SectorField() {
   const sector = SECTORS[sectorIdx];
   const ringIdx = Math.min(index, SECTORS.length - 1);
   const ringRot = -ringIdx * STEP;
+  // Hue del tambor / watermark sigue al índice activo (no al texto en fade)
+  const activeHue = SECTORS[ringIdx];
 
   const nodes = useMemo(() => SECTORS.map((s, i) => ({ ...s, i })), []);
 
@@ -256,8 +258,8 @@ function SectorField() {
       ref={root}
       className={`ie-field ie-field--stepped${isOutro ? ' is-outro' : ''}`}
       style={{
-        ['--field-hue' as string]: sector.hue,
-        ['--field-hue2' as string]: sector.hue2,
+        ['--field-hue' as string]: activeHue.hue,
+        ['--field-hue2' as string]: activeHue.hue2,
       }}
     >
       <div className="ie-field-stage">
