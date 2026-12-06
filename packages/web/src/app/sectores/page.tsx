@@ -1,17 +1,18 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowUpRight } from 'lucide-react';
 import { MarketingShell } from '@/components/marketing/MarketingShell';
 import { DEMO_MAILTO } from '@/components/marketing/constants';
-import { VoltSmoothScroll } from '@/components/energy/VoltSmoothScroll';
 import { usePrefersReducedMotion } from '@/components/energy/hooks';
 import '@/styles/intelligent-energy.css';
 
-gsap.registerPlugin(ScrollTrigger);
+/** voltskills/stepped-fullpage-scroll */
+const TRANSITION_MS = 900;
+const WHEEL_COOLDOWN = 780;
+const WHEEL_THRESHOLD = 28;
+const TOUCH_THRESHOLD = 56;
 
 type Sector = {
   id: string;
@@ -77,160 +78,137 @@ const SECTORS: Sector[] = [
   },
 ];
 
+const STEP = 360 / SECTORS.length;
+
 export default function SectoresPage() {
   return (
-    <VoltSmoothScroll>
-      <MarketingShell>
-        <SectorField />
-      </MarketingShell>
-    </VoltSmoothScroll>
+    <MarketingShell>
+      <SectorField />
+    </MarketingShell>
   );
 }
 
 function SectorField() {
   const reduced = usePrefersReducedMotion();
   const root = useRef<HTMLDivElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const ring = useRef<HTMLDivElement>(null);
-  const wheelGate = useRef(false);
-  const activeRef = useRef(0);
-  const scrollBounds = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
+  const indexRef = useRef(0);
+  const animating = useRef(false);
+  const lastWheel = useRef(0);
+  const touchStartY = useRef(0);
+  const unlockTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const detailSwapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [active, setActive] = useState(0);
+
+  const [index, setIndex] = useState(0);
   const [displayIndex, setDisplayIndex] = useState(0);
   const [detailPhase, setDetailPhase] = useState<'in' | 'out'>('in');
   const sector = SECTORS[displayIndex];
+  const ringRot = -index * STEP;
 
-  const nodes = useMemo(
-    () => SECTORS.map((s, i) => ({ ...s, i })),
-    [],
-  );
+  const nodes = useMemo(() => SECTORS.map((s, i) => ({ ...s, i })), []);
 
-  useEffect(() => {
-    if (reduced || !root.current || !stage.current || !ring.current) return;
+  const goTo = useCallback((next: number) => {
+    if (animating.current || SECTORS.length < 1) return;
+    const clamped = Math.min(SECTORS.length - 1, Math.max(0, next));
+    if (clamped === indexRef.current) return;
+    animating.current = true;
+    indexRef.current = clamped;
+    setIndex(clamped);
+    if (unlockTimer.current) clearTimeout(unlockTimer.current);
+    unlockTimer.current = setTimeout(() => {
+      animating.current = false;
+    }, TRANSITION_MS);
+  }, []);
 
-    const ctx = gsap.context(() => {
-      const total = SECTORS.length;
-      gsap.timeline({
-        scrollTrigger: {
-          trigger: root.current,
-          start: 'top top',
-          end: () => `+=${window.innerHeight * (total - 1)}`,
-          pin: stage.current,
-          scrub: 0.12,
-          snap: {
-            snapTo: (value: number) => {
-              const steps = total - 1;
-              return Math.round(value * steps) / steps;
-            },
-            duration: { min: 0.08, max: 0.22 },
-            ease: 'power1.out',
-            directional: true,
-          },
-          anticipatePin: 1,
-          invalidateOnRefresh: true,
-          onRefresh: (self) => {
-            scrollBounds.current = { start: self.start, end: self.end };
-          },
-          onUpdate: (self) => {
-            const steps = total - 1;
-            const i = Math.min(total - 1, Math.max(0, Math.round(self.progress * steps)));
-            activeRef.current = i;
-            setActive((prev) => (prev === i ? prev : i));
-          },
-        },
-      }).to(
-        ring.current,
-        {
-          // Negativo: el nodo activo siempre cae en las 12 (pico del tambor)
-          rotate: -360 * (1 - 1 / total),
-          ease: 'none',
-          duration: total,
-        },
-        0,
-      );
-
-      gsap.to('.ie-field-core-glow', {
-        scale: 1.08,
-        opacity: 0.9,
-        duration: 2.8,
-        yoyo: true,
-        repeat: -1,
-        ease: 'sine.inOut',
-      });
-    }, root);
-
-    return () => ctx.revert();
-  }, [reduced]);
-
+  // Lock document scroll while scene owns the viewport (voltskills)
   useEffect(() => {
     if (reduced) return;
-    const onWheel = (ev: WheelEvent) => {
-      if (!root.current) return;
-      const { start, end } = scrollBounds.current;
-      const y = window.scrollY;
-      const inside = y >= start - 4 && y <= end + 4;
-      if (!inside) return;
-      if (wheelGate.current) {
-        ev.preventDefault();
-        return;
-      }
-      const dir = Math.sign(ev.deltaY);
-      if (dir === 0) return;
-      const next = Math.min(SECTORS.length - 1, Math.max(0, activeRef.current + dir));
-      if (next === activeRef.current) return;
-      ev.preventDefault();
-      wheelGate.current = true;
-      jumpTo(next);
-      window.setTimeout(() => {
-        wheelGate.current = false;
-      }, 360);
-    };
-    window.addEventListener('wheel', onWheel, { passive: false });
-    return () => window.removeEventListener('wheel', onWheel);
-  }, [reduced]);
-
-  useEffect(() => {
-    if (reduced || !ring.current) return;
-    const els = ring.current.querySelectorAll<HTMLElement>('.ie-field-node');
-    const sync = () => {
-      const raw = gsap.getProperty(ring.current, 'rotate');
-      const rot = typeof raw === 'number' ? raw : parseFloat(String(raw)) || 0;
-      els.forEach((el) => {
-        el.style.setProperty('--counter', `${-rot}deg`);
-      });
-    };
-    gsap.ticker.add(sync);
-    return () => gsap.ticker.remove(sync);
-  }, [reduced]);
-
-  const jumpTo = (i: number) => {
-    if (!root.current) return;
-    const st = ScrollTrigger.getAll().find((t) => t.trigger === root.current);
-    if (!st) {
-      setActive(i);
-      return;
-    }
-    const progress = i / Math.max(1, SECTORS.length - 1);
-    const y = st.start + (st.end - st.start) * progress;
-    const lenis = (window as unknown as { __voltLenis?: { scrollTo: (v: number, o?: object) => void } })
+    const prevBody = document.body.style.overflow;
+    const prevHtml = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    document.documentElement.classList.add('ie-field-locked');
+    const lenis = (window as unknown as { __voltLenis?: { stop: () => void; start: () => void } })
       .__voltLenis;
-    if (lenis) lenis.scrollTo(y, { immediate: false });
-    else window.scrollTo({ top: y, behavior: 'smooth' });
-  };
+    lenis?.stop?.();
+    return () => {
+      document.body.style.overflow = prevBody;
+      document.documentElement.style.overflow = prevHtml;
+      document.documentElement.classList.remove('ie-field-locked');
+      lenis?.start?.();
+      if (unlockTimer.current) clearTimeout(unlockTimer.current);
+    };
+  }, [reduced]);
+
+  // Wheel / touch / keyboard → discrete index
+  useEffect(() => {
+    if (reduced) return;
+    const el = root.current;
+    if (!el) return;
+
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (animating.current) return;
+      if (Math.abs(e.deltaY) < WHEEL_THRESHOLD) return;
+      const now = Date.now();
+      if (now - lastWheel.current < WHEEL_COOLDOWN) return;
+      lastWheel.current = now;
+      if (e.deltaY > 0) goTo(indexRef.current + 1);
+      else goTo(indexRef.current - 1);
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      touchStartY.current = e.touches[0]?.clientY ?? 0;
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      const endY = e.changedTouches[0]?.clientY ?? touchStartY.current;
+      const deltaY = touchStartY.current - endY;
+      if (Math.abs(deltaY) < TOUCH_THRESHOLD) return;
+      if (animating.current) return;
+      if (deltaY > 0) goTo(indexRef.current + 1);
+      else goTo(indexRef.current - 1);
+    };
+
+    const onKey = (e: KeyboardEvent) => {
+      if (animating.current) return;
+      if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
+        e.preventDefault();
+        goTo(indexRef.current + 1);
+      } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+        e.preventDefault();
+        goTo(indexRef.current - 1);
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        goTo(0);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        goTo(SECTORS.length - 1);
+      }
+    };
+
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    window.addEventListener('keydown', onKey);
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [reduced, goTo]);
 
   useEffect(() => {
-    if (active === displayIndex) return;
+    if (index === displayIndex) return;
     setDetailPhase('out');
     if (detailSwapTimer.current) clearTimeout(detailSwapTimer.current);
     detailSwapTimer.current = setTimeout(() => {
-      setDisplayIndex(active);
+      setDisplayIndex(index);
       setDetailPhase('in');
-    }, 120);
+    }, 140);
     return () => {
       if (detailSwapTimer.current) clearTimeout(detailSwapTimer.current);
     };
-  }, [active, displayIndex]);
+  }, [index, displayIndex]);
 
   if (reduced) {
     return (
@@ -251,12 +229,16 @@ function SectorField() {
   }
 
   return (
-    <div ref={root} className="ie-field">
-      <div
-        ref={stage}
-        className="ie-field-stage"
-        style={{ ['--field-hue' as string]: sector.hue, ['--field-hue2' as string]: sector.hue2 }}
-      >
+    <div
+      ref={root}
+      className="ie-field ie-field--stepped"
+      style={{
+        ['--field-hue' as string]: sector.hue,
+        ['--field-hue2' as string]: sector.hue2,
+        ['--ring-rot' as string]: `${ringRot}deg`,
+      }}
+    >
+      <div className="ie-field-stage">
         <div className="ie-field-wash" aria-hidden />
         <div className="ie-field-grid" aria-hidden />
 
@@ -299,19 +281,20 @@ function SectorField() {
               <img src="/logo_real_volt.svg" alt="" width={42} height={42} className="ie-field-bolt" />
             </div>
 
-            <div ref={ring} className="ie-field-ring">
+            <div className="ie-field-ring">
               {nodes.map((n) => (
                 <button
                   key={n.id}
                   type="button"
-                  className={`ie-field-node${n.i === active ? ' is-on' : ''}`}
+                  className={`ie-field-node${n.i === index ? ' is-on' : ''}`}
                   style={{
-                    ['--a' as string]: `${(n.i / SECTORS.length) * 360}deg`,
+                    ['--a' as string]: `${n.i * STEP}deg`,
                     ['--node-hue' as string]: n.hue,
                   }}
-                  onClick={() => jumpTo(n.i)}
+                  onClick={() => goTo(n.i)}
                   aria-label={n.title}
-                  aria-current={n.i === active ? 'true' : undefined}
+                  aria-current={n.i === index ? 'true' : undefined}
+                  tabIndex={n.i === index ? 0 : -1}
                 >
                   <span className="ie-field-node-face">
                     <b>{n.num}</b>
@@ -324,14 +307,15 @@ function SectorField() {
           </div>
         </div>
 
-        <div className="ie-field-rail" aria-hidden>
+        <div className="ie-field-rail" role="tablist" aria-label="Sectores">
           {SECTORS.map((s, i) => (
             <button
               key={s.id}
               type="button"
-              className={i === active ? 'is-on' : undefined}
-              onClick={() => jumpTo(i)}
+              className={i === index ? 'is-on' : undefined}
+              onClick={() => goTo(i)}
               aria-label={s.title}
+              aria-current={i === index ? 'true' : undefined}
             />
           ))}
         </div>

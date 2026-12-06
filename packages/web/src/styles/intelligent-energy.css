@@ -2243,15 +2243,27 @@ a.ie-bento-card:hover {
   .ie-bento-foot-tag { text-align: left; }
 }
 
-/* ── Sectores: Sector Field (órbita viva) ── */
+/* ── Sectores: stepped fullpage (voltskills) ── */
+html.ie-field-locked .ie-footer,
+html.ie-field-locked .ie-ticker {
+  display: none !important;
+}
+
 .ie-field {
   position: relative;
   z-index: 2;
 }
+.ie-field--stepped {
+  height: 100svh;
+  height: 100dvh;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  isolation: isolate;
+}
 .ie-field-stage {
   position: relative;
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
   width: 100%;
   overflow: hidden;
   padding: 100px 48px 32px;
@@ -2260,6 +2272,7 @@ a.ie-bento-card:hover {
   gap: 12px;
   --field-hue: #a78bfa;
   --field-hue2: #e879f9;
+  --ring-rot: 0deg;
 }
 .ie-field-wash {
   position: absolute;
@@ -2386,7 +2399,10 @@ a.ie-bento-card:hover {
   inset: 0;
   border-radius: 50%;
   border: 1px dashed rgba(255, 255, 255, 0.08);
+  transform: rotate(var(--ring-rot, 0deg));
+  transition: transform 0.9s cubic-bezier(0.76, 0, 0.24, 1);
   will-change: transform;
+  --counter: calc(var(--ring-rot, 0deg) * -1);
 }
 .ie-field-node {
   --orbit: 178px;
@@ -2603,75 +2619,105 @@ a.ie-bento-card:hover {
 }
 
 @media (max-width: 980px) {
+  .ie-field--stepped {
+    /* safe area for iPhone notch / home indicator */
+    height: 100svh;
+  }
   .ie-field-stage {
-    padding: 92px 20px 12px;
-    grid-template-rows: auto 1fr auto;
+    padding: calc(76px + env(safe-area-inset-top, 0px)) 20px env(safe-area-inset-bottom, 12px);
+    grid-template-rows: auto 1fr;
+    gap: 0;
   }
   .ie-field-wash {
     inset: -34% -30%;
     filter: blur(44px);
   }
-  /* Capa negra bajo el texto; cae ~hasta la mitad del círculo */
+  /* Capa negra bajo el texto; cae ~hasta el pico del arco */
   .ie-field-shade {
     display: block;
     position: absolute;
     left: 0;
     right: 0;
     top: 0;
-    height: 62%;
+    height: 58%;
     z-index: 2;
     pointer-events: none;
     background: linear-gradient(
       180deg,
-      rgba(6, 6, 10, 0.97) 0%,
-      rgba(6, 6, 10, 0.94) 48%,
-      rgba(6, 6, 10, 0.7) 72%,
-      rgba(6, 6, 10, 0.2) 88%,
+      rgba(6, 6, 10, 0.98) 0%,
+      rgba(6, 6, 10, 0.94) 52%,
+      rgba(6, 6, 10, 0.55) 78%,
       transparent 100%
     );
   }
   .ie-field-intro {
     z-index: 4;
+    padding-top: 8px;
   }
-  /* Mobile mock: solo kicker; el título de sector es el protagonismo */
   .ie-field-intro-title {
     display: none;
   }
   .ie-field-body {
+    position: relative;
     grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
     gap: 0;
-    align-content: stretch;
     z-index: 3;
     min-height: 0;
     height: 100%;
+    width: 100%;
+    max-width: none;
+    align-items: stretch;
   }
+  /*
+   * Drum clip (iOS-safe): overflow:hidden en vez de mask.
+   * Solo se ve el arco superior; el seleccionado queda en el pico (12).
+   */
   .ie-field-arena {
-    width: min(420px, 112vw);
-    height: min(420px, 54vh);
-    margin: auto auto -22vh;
-    justify-self: center;
-    align-self: end;
-    order: 2;
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    width: min(130vw, 520px);
+    height: min(38vw, 210px);
+    margin: 0;
+    justify-self: auto;
+    align-self: auto;
+    order: unset;
     z-index: 1;
-    /* Mock: se ve el arco superior; el seleccionado queda en el pico (12) */
-    mask-image: linear-gradient(180deg, #000 0%, #000 52%, transparent 78%);
-    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 52%, transparent 78%);
+    overflow: hidden;
+    aspect-ratio: auto;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+  .ie-field-arena .ie-field-ring {
+    left: 0;
+    top: 0;
+    right: 0;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    bottom: auto;
   }
   .ie-field-core,
   .ie-field-beam {
     display: none;
   }
-  .ie-field-node { --orbit: 148px; width: 56px; height: 56px; margin: -28px; }
-  .ie-field-node-face { width: 56px; height: 56px; }
+  .ie-field-node {
+    --orbit: min(34vw, 148px);
+    width: 52px;
+    height: 52px;
+    margin: -26px;
+  }
+  .ie-field-node-face { width: 52px; height: 52px; }
   .ie-field-detail {
-    order: 1;
+    position: relative;
+    z-index: 4;
     justify-self: center;
     align-self: start;
     text-align: center;
     max-width: 22rem;
-    z-index: 4;
-    padding: 28px 8px 0;
+    padding: 36px 12px 0;
+    margin-top: 4vh;
   }
   .ie-field-detail .ie-field-num,
   .ie-field-detail .ie-field-tag,
@@ -2679,7 +2725,7 @@ a.ie-bento-card:hover {
     display: none;
   }
   .ie-field-detail h2 {
-    margin: 0 0 14px;
+    margin: 0 0 16px;
     font-size: clamp(34px, 10vw, 48px);
     letter-spacing: -0.045em;
     line-height: 1.05;
@@ -2688,7 +2734,7 @@ a.ie-bento-card:hover {
     display: block;
     position: absolute;
     left: 50%;
-    top: 42%;
+    top: 44%;
     transform: translate(-50%, -50%);
     z-index: -1;
     font-family: var(--font-ie);
@@ -2703,21 +2749,38 @@ a.ie-bento-card:hover {
   .ie-field-desc {
     margin: 0 auto;
     max-width: 30ch;
-    font-size: 14px;
+    font-size: 15px;
     line-height: 1.55;
     color: rgba(255, 255, 255, 0.72);
   }
   .ie-field-rail {
-    left: 12px;
+    left: 10px;
+    top: 42%;
     z-index: 5;
   }
+  /* Outro: fila compacta sobre el arco, sin pelear el layout */
   .ie-field-outro {
-    position: relative;
-    right: auto;
-    bottom: auto;
-    justify-content: center;
-    padding-top: 8px;
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: calc(min(38vw, 210px) + 8px);
     z-index: 4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+  }
+  .ie-field-outro p {
+    font-size: 10px;
+  }
+  .ie-field-outro .ie-hero-actions {
+    margin: 0;
+    gap: 8px;
+  }
+  .ie-field-outro .ie-btn {
+    padding: 10px 16px;
+    font-size: 12px;
   }
 }
 
