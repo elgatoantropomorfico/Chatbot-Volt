@@ -2095,10 +2095,15 @@ a.ie-bento-card:hover {
     flex-direction: column;
     align-items: center;
     gap: clamp(5.25rem, 16vh, 8.5rem);
-    margin: 2vh auto 0;
+    /* +1.75vh: compensa el half-shift de justify:center al bajar el follow */
+    margin: 3.75vh auto 0;
     padding: 0 0 20px;
     width: auto;
     max-width: 22rem;
+  }
+  .ie-hero-follow {
+    /* Lead queda; solo baja subtítulo + CTA un poco más */
+    margin-top: 3.5vh;
   }
   .ie-kicker {
     margin-bottom: 14px;
