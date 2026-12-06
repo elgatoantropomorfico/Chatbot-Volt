@@ -310,7 +310,13 @@
   justify-content: center;
   padding: 88px 24px 72px;
   isolation: isolate;
-  overflow: hidden;
+  /*
+   * overflow-x visible: el stage WebGL usa insets negativos laterales;
+   * overflow:hidden lo rasga a la derecha (artboard demasiado chico).
+   * El clip horizontal lo hace `.ie { overflow-x: clip }` a nivel página.
+   */
+  overflow-x: visible;
+  overflow-y: hidden;
 }
 /* Fusión suave hero → negro → sección siguiente (sin corte duro) */
 .ie-hero::before {
@@ -333,20 +339,22 @@
 
 .ie-hero-stage {
   position: absolute;
-  /* Full hero: monumental arch wraps content; soft fade only at very bottom */
-  inset: -6% -4% -2% -4%;
+  /* Bleed simétrico: el arco no muere contra el borde derecho del hero */
+  inset: -8% -10% -4% -10%;
   z-index: 0;
   pointer-events: none;
+  width: auto;
+  height: auto;
   mask-image: linear-gradient(180deg, #000 0%, #000 78%, rgba(0,0,0,0.7) 92%, transparent 100%);
   -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 78%, rgba(0,0,0,0.7) 92%, transparent 100%);
 }
 
-/* Colored back-glow matching reflection palette (no white wash) */
+/* Colored back-glow — mismo bleed que el stage para no quedar “corrido” */
 .ie-hero::after {
   content: '';
   pointer-events: none;
   position: absolute;
-  inset: 0;
+  inset: -8% -10% -4% -10%;
   z-index: 0;
   background:
     radial-gradient(ellipse 55% 45% at 50% 12%, rgba(135, 60, 255, 0.28), transparent 58%),
@@ -356,6 +364,7 @@
   mix-blend-mode: screen;
 }
 .ie-hero-stage canvas {
+  display: block;
   width: 100% !important;
   height: 100% !important;
 }
@@ -2058,15 +2067,19 @@ a.ie-bento-card:hover {
     min-height: 88dvh;
     min-height: 88vh;
     height: auto;
-    overflow: hidden;
+    overflow-x: visible;
+    overflow-y: hidden;
   }
   .ie-hero::before {
     height: min(18vh, 140px);
   }
   .ie-hero-stage {
-    inset: -18% -8% -28% -8%;
+    inset: -18% -14% -28% -14%;
     mask-image: linear-gradient(180deg, #000 0%, #000 78%, rgba(0, 0, 0, 0.55) 92%, transparent 100%);
     -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 78%, rgba(0, 0, 0, 0.55) 92%, transparent 100%);
+  }
+  .ie-hero::after {
+    inset: -18% -14% -28% -14%;
   }
   .ie-hero-veil {
     background:
