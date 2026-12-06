@@ -250,8 +250,6 @@ function SectorField() {
           </h1>
         </header>
 
-        <div className="ie-field-shade" aria-hidden />
-
         <div className="ie-field-body">
           <div className={`ie-field-detail ${detailPhase === 'out' ? 'is-out' : 'is-in'}`}>
             <span className="ie-field-num" aria-hidden>
@@ -270,14 +268,14 @@ function SectorField() {
             </ul>
           </div>
 
-          <div className="ie-field-arena">
+          {/* Desktop: arena vive en el body (columna derecha) */}
+          <div className="ie-field-arena ie-field-arena--desk">
             <div className="ie-field-core" aria-hidden>
               <span className="ie-field-core-glow" />
               <span className="ie-field-core-ring" />
               <span className="ie-field-core-ring ie-field-core-ring--2" />
               <img src="/logo_real_volt.svg" alt="" width={42} height={42} className="ie-field-bolt" />
             </div>
-
             <div
               className="ie-field-ring"
               style={{
@@ -287,7 +285,7 @@ function SectorField() {
             >
               {nodes.map((n) => (
                 <button
-                  key={n.id}
+                  key={`d-${n.id}`}
                   type="button"
                   className={`ie-field-node${n.i === index ? ' is-on' : ''}`}
                   style={{
@@ -305,8 +303,38 @@ function SectorField() {
                 </button>
               ))}
             </div>
-
             <div className="ie-field-beam" aria-hidden />
+          </div>
+        </div>
+
+        {/* Mobile: arena fuera del body, encima de cualquier sólido */}
+        <div className="ie-field-arena ie-field-arena--mobile" aria-hidden={false}>
+          <div
+            className="ie-field-ring"
+            style={{
+              ['--ring-rot' as string]: `${ringRot}deg`,
+              ['--counter' as string]: `${-ringRot}deg`,
+            }}
+          >
+            {nodes.map((n) => (
+              <button
+                key={`m-${n.id}`}
+                type="button"
+                className={`ie-field-node${n.i === index ? ' is-on' : ''}`}
+                style={{
+                  ['--a' as string]: `${n.i * STEP}deg`,
+                  ['--node-hue' as string]: n.hue,
+                }}
+                onClick={() => goTo(n.i)}
+                aria-label={n.title}
+                aria-current={n.i === index ? 'true' : undefined}
+                tabIndex={n.i === index ? 0 : -1}
+              >
+                <span className="ie-field-node-face">
+                  <b>{n.num}</b>
+                </span>
+              </button>
+            ))}
           </div>
         </div>
 

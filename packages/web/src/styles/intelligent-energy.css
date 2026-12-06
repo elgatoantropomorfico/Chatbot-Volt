@@ -2084,7 +2084,8 @@ a.ie-bento-card:hover {
     font-size: 11px;
     letter-spacing: 0.2em;
   }
-  .ie-hero-title {
+  /* SOLO landing hero — no filtrar a .ie-page-hero */
+  .ie-hero .ie-hero-title {
     display: inline-flex;
     flex-direction: row;
     flex-wrap: nowrap;
@@ -2095,6 +2096,16 @@ a.ie-bento-card:hover {
     line-height: 1.05;
     width: 100%;
     white-space: nowrap;
+  }
+  .ie-page-hero .ie-hero-title {
+    display: block;
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: normal;
+    width: 100%;
+    max-width: 100%;
+    font-size: clamp(28px, 7.5vw, 40px);
+    line-height: 1.12;
   }
   .ie-slot {
     max-width: none;
@@ -2163,13 +2174,13 @@ a.ie-bento-card:hover {
   .ie-proof-track { padding-left: 24px; padding-right: 24px; }
   .ie-proof-track--marquee { padding-left: 0; padding-right: 0; animation-duration: 42s; }
   .ie-page-hero {
-    padding: 110px 24px 40px;
+    padding: 120px 24px 40px;
     width: 100%;
     max-width: 100%;
     overflow-x: clip;
   }
   .ie-page-hero--voice {
-    padding: 108px 16px 0;
+    padding: 120px 16px 0;
     width: 100%;
     max-width: 100%;
     display: block;
@@ -2352,6 +2363,9 @@ html.ie-field-locked .ie-ticker {
   display: grid;
   place-items: center;
   justify-self: end;
+}
+.ie-field-arena--mobile {
+  display: none;
 }
 .ie-field-core {
   position: relative;
@@ -2620,16 +2634,14 @@ html.ie-field-locked .ie-ticker {
 
 @media (max-width: 980px) {
   /*
-   * Composición mobile (3 bandas):
-   * 1) kicker arriba  2) copy legible  3) medialuna libre abajo
-   * El pico del tambor NUNCA queda bajo el texto.
+   * Mobile sectores — capas limpias:
+   * copy arriba con aire · medialuna al frente · sin sólido encima del arco
    */
   .ie-field--stepped {
     height: 100svh;
-    --drum-size: min(100vw, 420px);
-    --drum-clip: calc(var(--drum-size) * 0.48);
-    --drum-orbit: calc(var(--drum-size) * 0.5 - 30px);
-    --copy-gap: 20px;
+    --drum-size: min(96vw, 400px);
+    --drum-clip: calc(var(--drum-size) * 0.5);
+    --drum-orbit: calc(var(--drum-size) / 2 - 30px);
   }
   .ie-field-stage {
     display: flex;
@@ -2637,7 +2649,7 @@ html.ie-field-locked .ie-ticker {
     grid-template-rows: none;
     gap: 0;
     padding:
-      calc(70px + env(safe-area-inset-top, 0px))
+      calc(108px + env(safe-area-inset-top, 0px))
       22px
       env(safe-area-inset-bottom, 0px);
   }
@@ -2645,33 +2657,19 @@ html.ie-field-locked .ie-ticker {
     inset: -34% -30%;
     filter: blur(44px);
   }
-  /* Shade solo detrás del copy; corta antes del pico */
+  /* Nada de sólido tapando el tambor */
   .ie-field-shade {
-    display: block;
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    height: calc(100% - var(--drum-clip) - 28px);
-    z-index: 2;
-    pointer-events: none;
-    background: linear-gradient(
-      180deg,
-      rgba(6, 6, 10, 0.55) 0%,
-      rgba(6, 6, 10, 0.72) 40%,
-      rgba(6, 6, 10, 0.35) 78%,
-      transparent 100%
-    );
+    display: none !important;
   }
   .ie-field-intro {
     position: relative;
     z-index: 4;
     flex: 0 0 auto;
-    padding: 0;
+    padding: 12px 0 0;
     margin: 0;
   }
   .ie-field-intro .ie-kicker {
-    margin: 0 0 14px;
+    margin: 0;
   }
   .ie-field-intro-title {
     display: none;
@@ -2688,8 +2686,8 @@ html.ie-field-locked .ie-ticker {
     min-height: 0;
     width: 100%;
     max-width: none;
-    /* Reserva la medialuna + aire; el copy vive arriba */
-    padding: 8px 0 calc(var(--drum-clip) + var(--copy-gap));
+    background: transparent;
+    padding: 28px 0 calc(var(--drum-clip) + 28px);
   }
   .ie-field-detail {
     position: relative;
@@ -2697,45 +2695,39 @@ html.ie-field-locked .ie-ticker {
     text-align: center;
     max-width: 20.5rem;
     width: 100%;
-    padding: 8px 8px 0;
+    padding: 0 8px;
     margin: 0;
-    /* Halo local para legibilidad sobre wash, sin tapar el drum */
-    background: radial-gradient(
-      ellipse 80% 70% at 50% 40%,
-      rgba(6, 6, 10, 0.55) 0%,
-      transparent 72%
-    );
+    background: transparent;
   }
   .ie-field-detail .ie-field-num,
   .ie-field-detail .ie-field-tag,
   .ie-field-detail .ie-field-points {
     display: none;
   }
-  /* Número watermark: atrás y suave, no pelea con el título */
   .ie-field-watermark {
     display: block;
     position: absolute;
     left: 50%;
-    top: 0;
-    transform: translate(-50%, -18%);
+    top: -6px;
+    transform: translate(-50%, 0);
     z-index: 0;
     font-family: var(--font-ie);
-    font-size: clamp(88px, 30vw, 128px);
+    font-size: clamp(72px, 26vw, 110px);
     font-weight: 600;
     letter-spacing: -0.08em;
     line-height: 0.85;
-    color: color-mix(in srgb, var(--field-hue) 22%, transparent);
+    color: color-mix(in srgb, var(--field-hue) 18%, transparent);
     pointer-events: none;
     user-select: none;
   }
   .ie-field-detail h2 {
     position: relative;
     z-index: 1;
-    margin: 28px 0 12px;
+    margin: 36px 0 14px;
     font-size: clamp(30px, 8.5vw, 40px);
     letter-spacing: -0.045em;
     line-height: 1.08;
-    text-shadow: 0 2px 18px rgba(0, 0, 0, 0.65);
+    text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
   }
   .ie-field-desc {
     position: relative;
@@ -2746,11 +2738,13 @@ html.ie-field-locked .ie-ticker {
     line-height: 1.5;
     color: rgba(255, 255, 255, 0.7);
   }
-  /*
-   * Medialuna: pico libre (01 al centro), 05 / 02 a los costados.
-   * z-index alto: el arco no queda bajo el shade ni el copy.
-   */
-  .ie-field-arena {
+  /* Desktop arena oculto en mobile */
+  .ie-field-arena--desk {
+    display: none !important;
+  }
+  /* Medialuna al frente — hijo directo del stage, z máximo */
+  .ie-field-arena--mobile {
+    display: block;
     position: absolute;
     left: 50%;
     bottom: 0;
@@ -2758,44 +2752,37 @@ html.ie-field-locked .ie-ticker {
     width: var(--drum-size);
     height: var(--drum-clip);
     margin: 0;
-    z-index: 5;
+    z-index: 20;
     overflow: hidden;
     aspect-ratio: auto;
-    mask-image: none;
-    -webkit-mask-image: none;
+    background: transparent;
     pointer-events: auto;
   }
-  .ie-field-arena .ie-field-ring {
+  .ie-field-arena--mobile .ie-field-ring {
     position: absolute;
     left: 0;
     top: 0;
     width: var(--drum-size);
     height: var(--drum-size);
-    right: auto;
-    bottom: auto;
     inset: auto;
   }
-  .ie-field-core,
-  .ie-field-beam {
-    display: none;
-  }
-  .ie-field-node {
+  .ie-field-arena--mobile .ie-field-node {
     --orbit: var(--drum-orbit);
     width: 58px;
     height: 58px;
     margin: -29px;
   }
-  .ie-field-node-face {
+  .ie-field-arena--mobile .ie-field-node-face {
     width: 58px;
     height: 58px;
   }
-  .ie-field-node.is-on .ie-field-node-face {
+  .ie-field-arena--mobile .ie-field-node.is-on .ie-field-node-face {
     transform: scale(1.22);
   }
   .ie-field-rail {
     left: 10px;
-    top: 36%;
-    z-index: 6;
+    top: 40%;
+    z-index: 21;
   }
   .ie-field-outro {
     display: none;
@@ -2805,9 +2792,8 @@ html.ie-field-locked .ie-ticker {
     position: absolute;
     left: 16px;
     right: 16px;
-    top: auto;
-    bottom: calc(var(--drum-clip) + 10px);
-    z-index: 6;
+    bottom: calc(var(--drum-clip) + 12px);
+    z-index: 21;
     flex-direction: column;
     align-items: center;
     gap: 8px;
