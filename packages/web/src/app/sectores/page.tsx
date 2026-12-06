@@ -300,7 +300,10 @@ function SectorField() {
             </ul>
           </div>
 
-          <div className="ie-field-arena ie-field-arena--desk">
+          <div
+            className={`ie-field-arena ie-field-arena--desk${isOutro ? ' is-dim' : ''}`}
+            aria-hidden={isOutro}
+          >
             <div className="ie-field-core" aria-hidden>
               <span className="ie-field-core-glow" />
               <span className="ie-field-core-ring" />
@@ -370,7 +373,7 @@ function SectorField() {
               Si tu operación no encaja en una casilla, lo diseñamos con vos.
             </p>
             <div className="ie-field-outro-actions">
-              <a href={DEMO_MAILTO} className="ie-btn ie-btn-primary">
+              <a href={DEMO_MAILTO} className="ie-btn ie-btn-iris">
                 Contanos el tuyo <ArrowUpRight size={15} />
               </a>
               <Link href="/contacto" className="ie-btn ie-btn-ghost">
@@ -398,19 +401,6 @@ function SectorField() {
             aria-label="Otro rubro"
             aria-current={isOutro ? 'true' : undefined}
           />
-        </div>
-
-        {/* Desktop outro (esquina) — mobile usa bleed */}
-        <div className={`ie-field-outro ie-field-outro--desk${isOutro ? ' is-on' : ''}`}>
-          <p>¿Otro rubro?</p>
-          <div className="ie-hero-actions">
-            <a href={DEMO_MAILTO} className="ie-btn ie-btn-primary">
-              Contanos el tuyo <ArrowUpRight size={15} />
-            </a>
-            <Link href="/contacto" className="ie-btn ie-btn-ghost">
-              Contacto
-            </Link>
-          </div>
         </div>
       </div>
     </div>
