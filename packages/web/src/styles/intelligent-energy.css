@@ -386,6 +386,12 @@
   padding-top: 0;
   align-self: center;
 }
+.ie-hero-lead,
+.ie-hero-follow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
 
 .ie-kicker {
   font-size: 11px;
@@ -2084,7 +2090,12 @@ a.ie-bento-card:hover {
       linear-gradient(180deg, rgba(0, 0, 0, 0.12) 0%, transparent 24%, transparent 72%, rgba(0, 0, 0, 0.72) 100%);
   }
   .ie-hero-copy {
-    margin: 8vh auto 0;
+    /* Dos cuerpos: lead arriba / follow abajo — el arco divide el vacío */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(5.25rem, 16vh, 8.5rem);
+    margin: 2vh auto 0;
     padding: 0 0 20px;
     width: auto;
     max-width: 22rem;
@@ -2131,14 +2142,14 @@ a.ie-bento-card:hover {
   .ie-glass-card.is-mobile-play .ie-glass-cover {
     opacity: 0;
   }
-  .ie-hero-sub {
-    margin: 18px auto 0;
+  .ie-hero .ie-hero-sub {
+    margin: 0 auto;
     font-size: 15px;
     line-height: 1.5;
     max-width: 28ch;
   }
-  .ie-hero-actions {
-    margin-top: 28px;
+  .ie-hero .ie-hero-actions {
+    margin-top: 22px;
     padding-bottom: 0;
     width: auto;
     justify-content: center;

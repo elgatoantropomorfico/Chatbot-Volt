@@ -180,15 +180,19 @@ function Hero() {
       <HeroEnergyScene surgeApiRef={surgeApiRef} />
       <div className="ie-hero-veil" aria-hidden />
       <div className="ie-hero-copy">
-        <div className="ie-kicker">Join the energy</div>
-        <h1 className="ie-hero-title">
-          Intelligent <VoltSlotWord />
-        </h1>
-        <p className="ie-hero-sub">Inteligencia que pone tu operación en movimiento.</p>
-        <div className="ie-hero-actions">
-          <a href={DEMO_MAILTO} className="ie-btn ie-btn-iris">
-            Agendar una demo <ArrowUpRight size={15} />
-          </a>
+        <div className="ie-hero-lead">
+          <div className="ie-kicker">Join the energy</div>
+          <h1 className="ie-hero-title">
+            Intelligent <VoltSlotWord />
+          </h1>
+        </div>
+        <div className="ie-hero-follow">
+          <p className="ie-hero-sub">Inteligencia que pone tu operación en movimiento.</p>
+          <div className="ie-hero-actions">
+            <a href={DEMO_MAILTO} className="ie-btn ie-btn-iris">
+              Agendar una demo <ArrowUpRight size={15} />
+            </a>
+          </div>
         </div>
       </div>
     </section>
