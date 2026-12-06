@@ -2436,7 +2436,6 @@ html.ie-field-locked .ie-ticker {
     rotate(calc(var(--a) * -1 + var(--counter, 0deg)));
 }
 .ie-field-node-face {
-  --grow: 1;
   display: grid;
   place-items: center;
   width: 64px;
@@ -2446,24 +2445,26 @@ html.ie-field-locked .ie-ticker {
   background: rgba(10, 10, 14, 0.78);
   backdrop-filter: blur(14px);
   color: var(--node-hue, rgba(255, 255, 255, 0.8));
-  transform: scale(var(--grow));
+  transform: scale(1);
   transform-origin: 50% 50%;
   transition:
     transform 0.9s cubic-bezier(0.76, 0, 0.24, 1),
     border-color 0.9s cubic-bezier(0.76, 0, 0.24, 1),
     box-shadow 0.9s cubic-bezier(0.76, 0, 0.24, 1),
     background 0.9s cubic-bezier(0.76, 0, 0.24, 1),
-    text-shadow 0.9s cubic-bezier(0.76, 0, 0.24, 1);
+    text-shadow 0.9s cubic-bezier(0.76, 0, 0.24, 1),
+    font-size 0.9s cubic-bezier(0.76, 0, 0.24, 1);
 }
 .ie-field-node-face b {
   font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.04em;
   line-height: 1;
+  transition: font-size 0.9s cubic-bezier(0.76, 0, 0.24, 1);
 }
-/* Crece concéntrico con SU color de sector — no hereda el violeta global */
+/* Crece concéntrico al llegar al pico; al salir vuelve a scale(1) */
 .ie-field-node.is-on .ie-field-node-face {
-  --grow: 1.16;
+  transform: scale(1.42);
   border-color: color-mix(in srgb, var(--node-hue) 75%, #fff);
   background: color-mix(in srgb, var(--node-hue) 22%, rgba(10, 10, 14, 0.85));
   box-shadow:
@@ -2471,6 +2472,9 @@ html.ie-field-locked .ie-ticker {
     0 0 28px color-mix(in srgb, var(--node-hue) 42%, transparent);
   color: var(--node-hue, #fff);
   text-shadow: 0 0 12px color-mix(in srgb, var(--node-hue) 45%, transparent);
+}
+.ie-field-node.is-on .ie-field-node-face b {
+  font-size: 17px;
 }
 .ie-field-beam {
   position: absolute;
@@ -2802,12 +2806,17 @@ html.ie-field-locked .ie-ticker {
   .ie-field-arena--mobile .ie-field-node-face {
     width: 56px;
     height: 56px;
+    transform: scale(1);
   }
+  /* Mobile: scale explícito y marcado (el 1.14 anterior no se notaba) */
   .ie-field-arena--mobile .ie-field-node.is-on .ie-field-node-face {
-    --grow: 1.14;
+    transform: scale(1.55);
     box-shadow:
-      0 0 0 5px color-mix(in srgb, var(--node-hue) 20%, transparent),
-      0 0 24px color-mix(in srgb, var(--node-hue) 40%, transparent);
+      0 0 0 6px color-mix(in srgb, var(--node-hue) 22%, transparent),
+      0 0 28px color-mix(in srgb, var(--node-hue) 45%, transparent);
+  }
+  .ie-field-arena--mobile .ie-field-node.is-on .ie-field-node-face b {
+    font-size: 18px;
   }
   .ie-field-rail {
     left: 10px;
