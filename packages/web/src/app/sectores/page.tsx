@@ -283,8 +283,12 @@ function SectorField() {
             <span className="ie-field-num" aria-hidden>
               {sector.num}
             </span>
-            <span className="ie-field-watermark" aria-hidden>
-              {sector.num}
+            <span
+              className="ie-field-watermark"
+              aria-hidden
+              style={{ color: activeHue.hue }}
+            >
+              {activeHue.num}
             </span>
             <p className="ie-field-tag">{sector.tag}</p>
             <h2>{sector.title}</h2>

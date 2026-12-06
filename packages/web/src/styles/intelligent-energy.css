@@ -2646,10 +2646,13 @@ html.ie-field-locked .ie-ticker {
     height: 100svh;
     --drum-size: min(96vw, 400px);
     --drum-orbit: calc(var(--drum-size) / 2 - 34px);
-    /* Más margen: scale 1.16 + halo ~28px seguían rozando el clip */
-    --drum-halo: 56px;
-    --drum-inset: calc(var(--drum-halo) + 12px);
-    --drum-clip: calc(var(--drum-size) * 0.5 + var(--drum-inset));
+    /*
+     * Medialuna SIN cortar el pico:
+     * el círculo entero vive en el arena; lo empujamos abajo del fold.
+     * El overflow del stage recorta solo la mitad inferior — el halo del
+     * nodo activo queda libre arriba (no hay clip en la línea punteada).
+     */
+    --drum-show: calc(var(--drum-size) * 0.42);
   }
   .ie-field-stage {
     display: flex;
@@ -2699,7 +2702,7 @@ html.ie-field-locked .ie-ticker {
     width: 100%;
     max-width: none;
     background: transparent;
-    padding: 32px 0 calc(var(--drum-clip) + 24px);
+    padding: 32px 0 calc(var(--drum-show) + 28px);
     transition: opacity 0.9s cubic-bezier(0.76, 0, 0.24, 1);
   }
   .ie-field-body.is-dim {
@@ -2733,8 +2736,8 @@ html.ie-field-locked .ie-ticker {
     font-weight: 600;
     letter-spacing: -0.08em;
     line-height: 0.85;
-    /* Mismo hue del sector activo / nodo del tambor */
-    color: color-mix(in srgb, var(--field-hue) 28%, transparent);
+    /* `color` viene inline por sector (activeHue); opacity = watermark */
+    opacity: 0.4;
     transition: color 0.9s cubic-bezier(0.76, 0, 0.24, 1);
     pointer-events: none;
     user-select: none;
@@ -2761,21 +2764,21 @@ html.ie-field-locked .ie-ticker {
     display: none !important;
   }
   /*
-   * Medialuna = artboard con overflow:hidden.
-   * Ring bajado --drum-inset px para que pico + halo entren enteros.
+   * Medialuna por geometría (no por overflow en el pico):
+   * bottom negativo mete el centro bajo el fold; stage overflow corta abajo.
    */
   .ie-field-arena--mobile {
     display: block;
     position: absolute;
     left: 50%;
-    bottom: 0;
+    bottom: calc(var(--drum-size) * -0.58);
     transform: translateX(-50%);
     width: var(--drum-size);
-    height: var(--drum-clip);
+    height: var(--drum-size);
     margin: 0;
     z-index: 20;
-    overflow: hidden;
-    aspect-ratio: auto;
+    overflow: visible;
+    aspect-ratio: 1;
     background: transparent;
     pointer-events: auto;
     transition: opacity 0.9s cubic-bezier(0.76, 0, 0.24, 1);
@@ -2786,11 +2789,9 @@ html.ie-field-locked .ie-ticker {
   }
   .ie-field-arena--mobile .ie-field-ring {
     position: absolute;
-    left: 0;
-    top: var(--drum-inset);
-    width: var(--drum-size);
-    height: var(--drum-size);
-    inset: auto;
+    inset: 0;
+    width: 100%;
+    height: 100%;
   }
   .ie-field-arena--mobile .ie-field-node {
     --orbit: var(--drum-orbit);
