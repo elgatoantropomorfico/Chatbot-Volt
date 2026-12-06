@@ -78,6 +78,9 @@ const SECTORS: Sector[] = [
   },
 ];
 
+/** 0..n-1 sectores + 1 paso final "Otro rubro" */
+const OUTRO_INDEX = SECTORS.length;
+const MAX_INDEX = OUTRO_INDEX;
 const STEP = 360 / SECTORS.length;
 
 export default function SectoresPage() {
@@ -101,14 +104,18 @@ function SectorField() {
   const [index, setIndex] = useState(0);
   const [displayIndex, setDisplayIndex] = useState(0);
   const [detailPhase, setDetailPhase] = useState<'in' | 'out'>('in');
-  const sector = SECTORS[displayIndex];
-  const ringRot = -index * STEP;
+
+  const isOutro = index === OUTRO_INDEX;
+  const sectorIdx = Math.min(displayIndex, SECTORS.length - 1);
+  const sector = SECTORS[sectorIdx];
+  const ringIdx = Math.min(index, SECTORS.length - 1);
+  const ringRot = -ringIdx * STEP;
 
   const nodes = useMemo(() => SECTORS.map((s, i) => ({ ...s, i })), []);
 
   const goTo = useCallback((next: number) => {
-    if (animating.current || SECTORS.length < 1) return;
-    const clamped = Math.min(SECTORS.length - 1, Math.max(0, next));
+    if (animating.current) return;
+    const clamped = Math.min(MAX_INDEX, Math.max(0, next));
     if (clamped === indexRef.current) return;
     animating.current = true;
     indexRef.current = clamped;
@@ -119,7 +126,6 @@ function SectorField() {
     }, TRANSITION_MS);
   }, []);
 
-  // Lock document scroll while scene owns the viewport (voltskills)
   useEffect(() => {
     if (reduced) return;
     const prevBody = document.body.style.overflow;
@@ -139,7 +145,6 @@ function SectorField() {
     };
   }, [reduced]);
 
-  // Wheel / touch / keyboard → discrete index
   useEffect(() => {
     if (reduced) return;
     const el = root.current;
@@ -181,7 +186,7 @@ function SectorField() {
         goTo(0);
       } else if (e.key === 'End') {
         e.preventDefault();
-        goTo(SECTORS.length - 1);
+        goTo(MAX_INDEX);
       }
     };
 
@@ -198,13 +203,21 @@ function SectorField() {
   }, [reduced, goTo]);
 
   useEffect(() => {
-    if (index === displayIndex) return;
+    // En outro no cambiamos el sector mostrado; solo el panel
+    if (index === OUTRO_INDEX) {
+      setDetailPhase('out');
+      return;
+    }
+    if (index === displayIndex) {
+      setDetailPhase('in');
+      return;
+    }
     setDetailPhase('out');
     if (detailSwapTimer.current) clearTimeout(detailSwapTimer.current);
     detailSwapTimer.current = setTimeout(() => {
       setDisplayIndex(index);
       setDetailPhase('in');
-    }, 140);
+    }, 160);
     return () => {
       if (detailSwapTimer.current) clearTimeout(detailSwapTimer.current);
     };
@@ -224,14 +237,24 @@ function SectorField() {
             <p>{s.desc}</p>
           </article>
         ))}
+        <div className="ie-field-card-static">
+          <h2>¿Otro rubro?</h2>
+          <p>Contanos el tuyo y lo armamos a medida.</p>
+          <a href={DEMO_MAILTO}>Contanos el tuyo</a>
+        </div>
       </div>
     );
   }
 
+  const ringStyle = {
+    ['--ring-rot' as string]: `${ringRot}deg`,
+    ['--counter' as string]: `${-ringRot}deg`,
+  };
+
   return (
     <div
       ref={root}
-      className="ie-field ie-field--stepped"
+      className={`ie-field ie-field--stepped${isOutro ? ' is-outro' : ''}`}
       style={{
         ['--field-hue' as string]: sector.hue,
         ['--field-hue2' as string]: sector.hue2,
@@ -241,7 +264,7 @@ function SectorField() {
         <div className="ie-field-wash" aria-hidden />
         <div className="ie-field-grid" aria-hidden />
 
-        <header className="ie-field-intro">
+        <header className={`ie-field-intro${isOutro ? ' is-dim' : ''}`}>
           <p className="ie-kicker">Sectores</p>
           <h1 className="ie-field-intro-title">
             Operamos donde
@@ -250,8 +273,11 @@ function SectorField() {
           </h1>
         </header>
 
-        <div className="ie-field-body">
-          <div className={`ie-field-detail ${detailPhase === 'out' ? 'is-out' : 'is-in'}`}>
+        <div className={`ie-field-body${isOutro ? ' is-dim' : ''}`}>
+          <div
+            className={`ie-field-detail ${detailPhase === 'out' || isOutro ? 'is-out' : 'is-in'}`}
+            aria-hidden={isOutro}
+          >
             <span className="ie-field-num" aria-hidden>
               {sector.num}
             </span>
@@ -268,7 +294,6 @@ function SectorField() {
             </ul>
           </div>
 
-          {/* Desktop: arena vive en el body (columna derecha) */}
           <div className="ie-field-arena ie-field-arena--desk">
             <div className="ie-field-core" aria-hidden>
               <span className="ie-field-core-glow" />
@@ -276,26 +301,19 @@ function SectorField() {
               <span className="ie-field-core-ring ie-field-core-ring--2" />
               <img src="/logo_real_volt.svg" alt="" width={42} height={42} className="ie-field-bolt" />
             </div>
-            <div
-              className="ie-field-ring"
-              style={{
-                ['--ring-rot' as string]: `${ringRot}deg`,
-                ['--counter' as string]: `${-ringRot}deg`,
-              }}
-            >
+            <div className="ie-field-ring" style={ringStyle}>
               {nodes.map((n) => (
                 <button
                   key={`d-${n.id}`}
                   type="button"
-                  className={`ie-field-node${n.i === index ? ' is-on' : ''}`}
+                  className={`ie-field-node${n.i === ringIdx && !isOutro ? ' is-on' : ''}`}
                   style={{
                     ['--a' as string]: `${n.i * STEP}deg`,
                     ['--node-hue' as string]: n.hue,
                   }}
                   onClick={() => goTo(n.i)}
                   aria-label={n.title}
-                  aria-current={n.i === index ? 'true' : undefined}
-                  tabIndex={n.i === index ? 0 : -1}
+                  tabIndex={n.i === ringIdx && !isOutro ? 0 : -1}
                 >
                   <span className="ie-field-node-face">
                     <b>{n.num}</b>
@@ -307,34 +325,52 @@ function SectorField() {
           </div>
         </div>
 
-        {/* Mobile: arena fuera del body, encima de cualquier sólido */}
-        <div className="ie-field-arena ie-field-arena--mobile" aria-hidden={false}>
-          <div
-            className="ie-field-ring"
-            style={{
-              ['--ring-rot' as string]: `${ringRot}deg`,
-              ['--counter' as string]: `${-ringRot}deg`,
-            }}
-          >
+        <div
+          className={`ie-field-arena ie-field-arena--mobile${isOutro ? ' is-dim' : ''}`}
+          aria-hidden={isOutro}
+        >
+          <div className="ie-field-ring" style={ringStyle}>
             {nodes.map((n) => (
               <button
                 key={`m-${n.id}`}
                 type="button"
-                className={`ie-field-node${n.i === index ? ' is-on' : ''}`}
+                className={`ie-field-node${n.i === ringIdx && !isOutro ? ' is-on' : ''}`}
                 style={{
                   ['--a' as string]: `${n.i * STEP}deg`,
                   ['--node-hue' as string]: n.hue,
                 }}
                 onClick={() => goTo(n.i)}
                 aria-label={n.title}
-                aria-current={n.i === index ? 'true' : undefined}
-                tabIndex={n.i === index ? 0 : -1}
+                tabIndex={n.i === ringIdx && !isOutro ? 0 : -1}
               >
                 <span className="ie-field-node-face">
                   <b>{n.num}</b>
                 </span>
               </button>
             ))}
+          </div>
+        </div>
+
+        {/* Paso final: full-bleed "Otro rubro" */}
+        <div
+          className={`ie-field-outro-bleed${isOutro ? ' is-on' : ''}`}
+          aria-hidden={!isOutro}
+        >
+          <div className="ie-field-outro-bleed-bg" aria-hidden />
+          <div className="ie-field-outro-bleed-inner">
+            <p className="ie-field-outro-kicker">Sectores</p>
+            <h2>¿Otro rubro?</h2>
+            <p className="ie-field-outro-copy">
+              Si tu operación no encaja en una casilla, lo diseñamos con vos.
+            </p>
+            <div className="ie-field-outro-actions">
+              <a href={DEMO_MAILTO} className="ie-btn ie-btn-primary">
+                Contanos el tuyo <ArrowUpRight size={15} />
+              </a>
+              <Link href="/contacto" className="ie-btn ie-btn-ghost">
+                Contacto
+              </Link>
+            </div>
           </div>
         </div>
 
@@ -349,9 +385,17 @@ function SectorField() {
               aria-current={i === index ? 'true' : undefined}
             />
           ))}
+          <button
+            type="button"
+            className={isOutro ? 'is-on' : undefined}
+            onClick={() => goTo(OUTRO_INDEX)}
+            aria-label="Otro rubro"
+            aria-current={isOutro ? 'true' : undefined}
+          />
         </div>
 
-        <div className={`ie-field-outro${index === SECTORS.length - 1 ? ' is-last' : ''}`}>
+        {/* Desktop outro (esquina) — mobile usa bleed */}
+        <div className={`ie-field-outro ie-field-outro--desk${isOutro ? ' is-on' : ''}`}>
           <p>¿Otro rubro?</p>
           <div className="ie-hero-actions">
             <a href={DEMO_MAILTO} className="ie-btn ie-btn-primary">
