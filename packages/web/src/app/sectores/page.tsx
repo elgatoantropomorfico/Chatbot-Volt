@@ -257,13 +257,11 @@ function SectorField() {
             <span className="ie-field-num" aria-hidden>
               {sector.num}
             </span>
+            <span className="ie-field-watermark" aria-hidden>
+              {sector.num}
+            </span>
             <p className="ie-field-tag">{sector.tag}</p>
-            <h2>
-              <span className="ie-field-watermark" aria-hidden>
-                {sector.num}
-              </span>
-              {sector.title}
-            </h2>
+            <h2>{sector.title}</h2>
             <p className="ie-field-desc">{sector.desc}</p>
             <ul className="ie-field-points">
               {sector.points.map((p) => (

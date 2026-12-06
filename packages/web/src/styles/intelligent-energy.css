@@ -2619,42 +2619,59 @@ html.ie-field-locked .ie-ticker {
 }
 
 @media (max-width: 980px) {
+  /*
+   * Composición mobile (3 bandas):
+   * 1) kicker arriba  2) copy legible  3) medialuna libre abajo
+   * El pico del tambor NUNCA queda bajo el texto.
+   */
   .ie-field--stepped {
     height: 100svh;
-    /* Medialuna: diámetro ~92vw → radio ~46vw; clip ~52% del diámetro */
-    --drum-size: min(92vw, 380px);
-    --drum-clip: calc(var(--drum-size) * 0.52);
-    --drum-orbit: calc(var(--drum-size) * 0.5 - 28px);
+    --drum-size: min(100vw, 420px);
+    --drum-clip: calc(var(--drum-size) * 0.48);
+    --drum-orbit: calc(var(--drum-size) * 0.5 - 30px);
+    --copy-gap: 20px;
   }
   .ie-field-stage {
-    padding: calc(72px + env(safe-area-inset-top, 0px)) 20px 0;
-    grid-template-rows: auto 1fr;
+    display: flex;
+    flex-direction: column;
+    grid-template-rows: none;
     gap: 0;
+    padding:
+      calc(70px + env(safe-area-inset-top, 0px))
+      22px
+      env(safe-area-inset-bottom, 0px);
   }
   .ie-field-wash {
     inset: -34% -30%;
     filter: blur(44px);
   }
+  /* Shade solo detrás del copy; corta antes del pico */
   .ie-field-shade {
     display: block;
     position: absolute;
     left: 0;
     right: 0;
     top: 0;
-    bottom: var(--drum-clip);
+    height: calc(100% - var(--drum-clip) - 28px);
     z-index: 2;
     pointer-events: none;
     background: linear-gradient(
       180deg,
-      rgba(6, 6, 10, 0.97) 0%,
-      rgba(6, 6, 10, 0.9) 55%,
-      rgba(6, 6, 10, 0.45) 82%,
+      rgba(6, 6, 10, 0.55) 0%,
+      rgba(6, 6, 10, 0.72) 40%,
+      rgba(6, 6, 10, 0.35) 78%,
       transparent 100%
     );
   }
   .ie-field-intro {
+    position: relative;
     z-index: 4;
-    padding-top: 4px;
+    flex: 0 0 auto;
+    padding: 0;
+    margin: 0;
+  }
+  .ie-field-intro .ie-kicker {
+    margin: 0 0 14px;
   }
   .ie-field-intro-title {
     display: none;
@@ -2664,18 +2681,74 @@ html.ie-field-locked .ie-ticker {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: flex-end;
-    gap: 10px;
+    justify-content: flex-start;
+    flex: 1 1 auto;
+    gap: 0;
     z-index: 3;
     min-height: 0;
-    height: 100%;
     width: 100%;
     max-width: none;
-    padding-bottom: var(--drum-clip);
+    /* Reserva la medialuna + aire; el copy vive arriba */
+    padding: 8px 0 calc(var(--drum-clip) + var(--copy-gap));
+  }
+  .ie-field-detail {
+    position: relative;
+    z-index: 4;
+    text-align: center;
+    max-width: 20.5rem;
+    width: 100%;
+    padding: 8px 8px 0;
+    margin: 0;
+    /* Halo local para legibilidad sobre wash, sin tapar el drum */
+    background: radial-gradient(
+      ellipse 80% 70% at 50% 40%,
+      rgba(6, 6, 10, 0.55) 0%,
+      transparent 72%
+    );
+  }
+  .ie-field-detail .ie-field-num,
+  .ie-field-detail .ie-field-tag,
+  .ie-field-detail .ie-field-points {
+    display: none;
+  }
+  /* Número watermark: atrás y suave, no pelea con el título */
+  .ie-field-watermark {
+    display: block;
+    position: absolute;
+    left: 50%;
+    top: 0;
+    transform: translate(-50%, -18%);
+    z-index: 0;
+    font-family: var(--font-ie);
+    font-size: clamp(88px, 30vw, 128px);
+    font-weight: 600;
+    letter-spacing: -0.08em;
+    line-height: 0.85;
+    color: color-mix(in srgb, var(--field-hue) 22%, transparent);
+    pointer-events: none;
+    user-select: none;
+  }
+  .ie-field-detail h2 {
+    position: relative;
+    z-index: 1;
+    margin: 28px 0 12px;
+    font-size: clamp(30px, 8.5vw, 40px);
+    letter-spacing: -0.045em;
+    line-height: 1.08;
+    text-shadow: 0 2px 18px rgba(0, 0, 0, 0.65);
+  }
+  .ie-field-desc {
+    position: relative;
+    z-index: 1;
+    margin: 0 auto;
+    max-width: 28ch;
+    font-size: 14px;
+    line-height: 1.5;
+    color: rgba(255, 255, 255, 0.7);
   }
   /*
-   * Medialuna iOS-safe: clip con overflow.
-   * Se ven ~3 nodos (prev / activo en el pico / next).
+   * Medialuna: pico libre (01 al centro), 05 / 02 a los costados.
+   * z-index alto: el arco no queda bajo el shade ni el copy.
    */
   .ie-field-arena {
     position: absolute;
@@ -2685,11 +2758,12 @@ html.ie-field-locked .ie-ticker {
     width: var(--drum-size);
     height: var(--drum-clip);
     margin: 0;
-    z-index: 1;
+    z-index: 5;
     overflow: hidden;
     aspect-ratio: auto;
     mask-image: none;
     -webkit-mask-image: none;
+    pointer-events: auto;
   }
   .ie-field-arena .ie-field-ring {
     position: absolute;
@@ -2707,64 +2781,22 @@ html.ie-field-locked .ie-ticker {
   }
   .ie-field-node {
     --orbit: var(--drum-orbit);
-    width: 56px;
-    height: 56px;
-    margin: -28px;
+    width: 58px;
+    height: 58px;
+    margin: -29px;
   }
   .ie-field-node-face {
-    width: 56px;
-    height: 56px;
+    width: 58px;
+    height: 58px;
   }
-  .ie-field-detail {
-    position: relative;
-    z-index: 4;
-    text-align: center;
-    max-width: 22rem;
-    width: 100%;
-    padding: 0 12px 4px;
-    margin: 0;
-    align-self: center;
-  }
-  .ie-field-detail .ie-field-num,
-  .ie-field-detail .ie-field-tag,
-  .ie-field-detail .ie-field-points {
-    display: none;
-  }
-  .ie-field-detail h2 {
-    margin: 0 0 12px;
-    font-size: clamp(32px, 9vw, 44px);
-    letter-spacing: -0.045em;
-    line-height: 1.05;
-  }
-  .ie-field-watermark {
-    display: block;
-    position: absolute;
-    left: 50%;
-    top: 46%;
-    transform: translate(-50%, -50%);
-    z-index: -1;
-    font-family: var(--font-ie);
-    font-size: clamp(110px, 38vw, 160px);
-    font-weight: 600;
-    letter-spacing: -0.08em;
-    line-height: 0.8;
-    color: color-mix(in srgb, var(--field-hue) 38%, transparent);
-    pointer-events: none;
-    user-select: none;
-  }
-  .ie-field-desc {
-    margin: 0 auto;
-    max-width: 30ch;
-    font-size: 14px;
-    line-height: 1.5;
-    color: rgba(255, 255, 255, 0.72);
+  .ie-field-node.is-on .ie-field-node-face {
+    transform: scale(1.22);
   }
   .ie-field-rail {
     left: 10px;
-    top: 38%;
-    z-index: 5;
+    top: 36%;
+    z-index: 6;
   }
-  /* CTAs fuera del hueco: ocultos hasta el último sector */
   .ie-field-outro {
     display: none;
   }
@@ -2773,24 +2805,17 @@ html.ie-field-locked .ie-ticker {
     position: absolute;
     left: 16px;
     right: 16px;
-    bottom: calc(var(--drum-clip) + 12px);
-    z-index: 5;
+    top: auto;
+    bottom: calc(var(--drum-clip) + 10px);
+    z-index: 6;
     flex-direction: column;
     align-items: center;
     gap: 8px;
     padding: 0;
   }
-  .ie-field-outro.is-last p {
-    font-size: 10px;
-  }
-  .ie-field-outro.is-last .ie-hero-actions {
-    margin: 0;
-    gap: 8px;
-  }
-  .ie-field-outro.is-last .ie-btn {
-    padding: 10px 16px;
-    font-size: 12px;
-  }
+  .ie-field-outro.is-last p { font-size: 10px; }
+  .ie-field-outro.is-last .ie-hero-actions { margin: 0; gap: 8px; }
+  .ie-field-outro.is-last .ie-btn { padding: 10px 16px; font-size: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
