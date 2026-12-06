@@ -2640,10 +2640,15 @@ html.ie-field-locked .ie-ticker {
   .ie-field--stepped {
     height: 100svh;
     --drum-size: min(96vw, 400px);
-    /* Clip más alto + inset: el pico (glow) no se corta */
-    --drum-clip: calc(var(--drum-size) * 0.58);
     --drum-orbit: calc(var(--drum-size) / 2 - 34px);
-    --drum-inset: 18px;
+    /*
+     * Artboard del tambor: el overflow:hidden recorta como un mask.
+     * El nodo activo + scale + box-shadow (~40px de halo) necesitan
+     * margen arriba del pico — si el raster es chico, se come el glow.
+     */
+    --drum-halo: 44px;
+    --drum-inset: calc(var(--drum-halo) + 8px);
+    --drum-clip: calc(var(--drum-size) * 0.5 + var(--drum-inset));
   }
   .ie-field-stage {
     display: flex;
@@ -2753,8 +2758,8 @@ html.ie-field-locked .ie-ticker {
     display: none !important;
   }
   /*
-   * Medialuna: overflow hidden = mascara.
-   * inset superior deja aire para el glow del nodo activo.
+   * Medialuna = artboard con overflow:hidden.
+   * Ring bajado --drum-inset px para que pico + halo entren enteros.
    */
   .ie-field-arena--mobile {
     display: block;
@@ -2795,7 +2800,11 @@ html.ie-field-locked .ie-ticker {
     height: 56px;
   }
   .ie-field-arena--mobile .ie-field-node.is-on .ie-field-node-face {
-    transform: scale(1.12);
+    transform: scale(1.1);
+    /* Halo contenido: no se come el borde del artboard */
+    box-shadow:
+      0 0 0 5px color-mix(in srgb, var(--field-hue) 18%, transparent),
+      0 0 22px color-mix(in srgb, var(--field-hue) 40%, transparent);
   }
   .ie-field-rail {
     left: 10px;
