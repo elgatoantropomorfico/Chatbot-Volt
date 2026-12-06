@@ -190,6 +190,7 @@
   z-index: 90;
   pointer-events: none;
   visibility: hidden;
+  overflow: hidden; /* panel off-canvas no ensancha el layout en iOS */
   transition: visibility 0.45s;
 }
 .ie-sidebar.is-open {
@@ -310,13 +311,8 @@
   justify-content: center;
   padding: 88px 24px 72px;
   isolation: isolate;
-  /*
-   * overflow-x visible: el stage WebGL usa insets negativos laterales;
-   * overflow:hidden lo rasga a la derecha (artboard demasiado chico).
-   * El clip horizontal lo hace `.ie { overflow-x: clip }` a nivel página.
-   */
-  overflow-x: visible;
-  overflow-y: hidden;
+  /* Clip soft via mask/::before; keep stage bleed inside hero bounds */
+  overflow: hidden;
 }
 /* Fusión suave hero → negro → sección siguiente (sin corte duro) */
 .ie-hero::before {
@@ -339,12 +335,12 @@
 
 .ie-hero-stage {
   position: absolute;
-  /* Bleed simétrico: el arco no muere contra el borde derecho del hero */
+  /* Bleed simétrico: left+right del inset deben mandar (no width:100%) */
   inset: -8% -10% -4% -10%;
   z-index: 0;
   pointer-events: none;
-  width: auto;
-  height: auto;
+  width: auto !important;
+  height: auto !important;
   mask-image: linear-gradient(180deg, #000 0%, #000 78%, rgba(0,0,0,0.7) 92%, transparent 100%);
   -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 78%, rgba(0,0,0,0.7) 92%, transparent 100%);
 }
@@ -2067,14 +2063,15 @@ a.ie-bento-card:hover {
     min-height: 88dvh;
     min-height: 88vh;
     height: auto;
-    overflow-x: visible;
-    overflow-y: hidden;
+    overflow: hidden;
   }
   .ie-hero::before {
     height: min(18vh, 140px);
   }
   .ie-hero-stage {
     inset: -18% -14% -28% -14%;
+    width: auto !important;
+    height: auto !important;
     mask-image: linear-gradient(180deg, #000 0%, #000 78%, rgba(0, 0, 0, 0.55) 92%, transparent 100%);
     -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 78%, rgba(0, 0, 0, 0.55) 92%, transparent 100%);
   }

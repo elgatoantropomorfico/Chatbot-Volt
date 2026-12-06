@@ -46,14 +46,18 @@ export function VoltEnergyCanvas({
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
 
+  // Hero stage uses absolute `inset` bleed in CSS — inline 100% width
+  // overrides `width:auto` and ignores `right`, shifting the canvas left
+  // and leaving a black strip on the right (classic absolute left+width trap).
+  const fillStyle = hero ? undefined : ({ width: '100%', height: '100%' } as const);
+
   if (reduced) {
     return (
       <div
         ref={ref}
         className={className}
         style={{
-          width: '100%',
-          height: '100%',
+          ...fillStyle,
           background: `radial-gradient(ellipse at 50% 18%, ${LIQUID_PALETTE.electricViolet}55, transparent 52%), radial-gradient(ellipse at 70% 12%, ${LIQUID_PALETTE.coral}33, transparent 45%), ${LIQUID_PALETTE.violetBlack}`,
         }}
         aria-hidden
@@ -62,7 +66,7 @@ export function VoltEnergyCanvas({
   }
 
   return (
-    <div ref={ref} className={className} style={{ width: '100%', height: '100%' }}>
+    <div ref={ref} className={className} style={fillStyle}>
       {active ? (
         <Canvas
           dpr={dpr}
