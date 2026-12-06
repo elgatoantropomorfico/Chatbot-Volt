@@ -248,9 +248,9 @@ function SectorField() {
     );
   }
 
+  // Solo --ring-rot: @property lo interpola y los labels contra-rotan en sync
   const ringStyle = {
     ['--ring-rot' as string]: `${ringRot}deg`,
-    ['--counter' as string]: `${-ringRot}deg`,
   };
 
   return (
