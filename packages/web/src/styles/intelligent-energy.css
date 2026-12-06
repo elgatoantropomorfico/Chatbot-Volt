@@ -2272,7 +2272,6 @@ html.ie-field-locked .ie-ticker {
   gap: 12px;
   --field-hue: #a78bfa;
   --field-hue2: #e879f9;
-  --ring-rot: 0deg;
 }
 .ie-field-wash {
   position: absolute;
@@ -2395,14 +2394,15 @@ html.ie-field-locked .ie-ticker {
 }
 
 .ie-field-ring {
+  --ring-rot: 0deg;
+  --counter: 0deg;
   position: absolute;
   inset: 0;
   border-radius: 50%;
   border: 1px dashed rgba(255, 255, 255, 0.08);
-  transform: rotate(var(--ring-rot, 0deg));
+  transform: rotate(var(--ring-rot));
   transition: transform 0.9s cubic-bezier(0.76, 0, 0.24, 1);
   will-change: transform;
-  --counter: calc(var(--ring-rot, 0deg) * -1);
 }
 .ie-field-node {
   --orbit: 178px;
@@ -2620,11 +2620,14 @@ html.ie-field-locked .ie-ticker {
 
 @media (max-width: 980px) {
   .ie-field--stepped {
-    /* safe area for iPhone notch / home indicator */
     height: 100svh;
+    /* Medialuna: diámetro ~92vw → radio ~46vw; clip ~52% del diámetro */
+    --drum-size: min(92vw, 380px);
+    --drum-clip: calc(var(--drum-size) * 0.52);
+    --drum-orbit: calc(var(--drum-size) * 0.5 - 28px);
   }
   .ie-field-stage {
-    padding: calc(76px + env(safe-area-inset-top, 0px)) 20px env(safe-area-inset-bottom, 12px);
+    padding: calc(72px + env(safe-area-inset-top, 0px)) 20px 0;
     grid-template-rows: auto 1fr;
     gap: 0;
   }
@@ -2632,57 +2635,56 @@ html.ie-field-locked .ie-ticker {
     inset: -34% -30%;
     filter: blur(44px);
   }
-  /* Capa negra bajo el texto; cae ~hasta el pico del arco */
   .ie-field-shade {
     display: block;
     position: absolute;
     left: 0;
     right: 0;
     top: 0;
-    height: 58%;
+    bottom: var(--drum-clip);
     z-index: 2;
     pointer-events: none;
     background: linear-gradient(
       180deg,
-      rgba(6, 6, 10, 0.98) 0%,
-      rgba(6, 6, 10, 0.94) 52%,
-      rgba(6, 6, 10, 0.55) 78%,
+      rgba(6, 6, 10, 0.97) 0%,
+      rgba(6, 6, 10, 0.9) 55%,
+      rgba(6, 6, 10, 0.45) 82%,
       transparent 100%
     );
   }
   .ie-field-intro {
     z-index: 4;
-    padding-top: 8px;
+    padding-top: 4px;
   }
   .ie-field-intro-title {
     display: none;
   }
   .ie-field-body {
     position: relative;
-    grid-template-columns: 1fr;
-    gap: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
     z-index: 3;
     min-height: 0;
     height: 100%;
     width: 100%;
     max-width: none;
-    align-items: stretch;
+    padding-bottom: var(--drum-clip);
   }
   /*
-   * Drum clip (iOS-safe): overflow:hidden en vez de mask.
-   * Solo se ve el arco superior; el seleccionado queda en el pico (12).
+   * Medialuna iOS-safe: clip con overflow.
+   * Se ven ~3 nodos (prev / activo en el pico / next).
    */
   .ie-field-arena {
     position: absolute;
     left: 50%;
     bottom: 0;
     transform: translateX(-50%);
-    width: min(130vw, 520px);
-    height: min(38vw, 210px);
+    width: var(--drum-size);
+    height: var(--drum-clip);
     margin: 0;
-    justify-self: auto;
-    align-self: auto;
-    order: unset;
     z-index: 1;
     overflow: hidden;
     aspect-ratio: auto;
@@ -2690,34 +2692,38 @@ html.ie-field-locked .ie-ticker {
     -webkit-mask-image: none;
   }
   .ie-field-arena .ie-field-ring {
+    position: absolute;
     left: 0;
     top: 0;
-    right: 0;
-    width: 100%;
-    height: auto;
-    aspect-ratio: 1;
+    width: var(--drum-size);
+    height: var(--drum-size);
+    right: auto;
     bottom: auto;
+    inset: auto;
   }
   .ie-field-core,
   .ie-field-beam {
     display: none;
   }
   .ie-field-node {
-    --orbit: min(34vw, 148px);
-    width: 52px;
-    height: 52px;
-    margin: -26px;
+    --orbit: var(--drum-orbit);
+    width: 56px;
+    height: 56px;
+    margin: -28px;
   }
-  .ie-field-node-face { width: 52px; height: 52px; }
+  .ie-field-node-face {
+    width: 56px;
+    height: 56px;
+  }
   .ie-field-detail {
     position: relative;
     z-index: 4;
-    justify-self: center;
-    align-self: start;
     text-align: center;
     max-width: 22rem;
-    padding: 36px 12px 0;
-    margin-top: 4vh;
+    width: 100%;
+    padding: 0 12px 4px;
+    margin: 0;
+    align-self: center;
   }
   .ie-field-detail .ie-field-num,
   .ie-field-detail .ie-field-tag,
@@ -2725,8 +2731,8 @@ html.ie-field-locked .ie-ticker {
     display: none;
   }
   .ie-field-detail h2 {
-    margin: 0 0 16px;
-    font-size: clamp(34px, 10vw, 48px);
+    margin: 0 0 12px;
+    font-size: clamp(32px, 9vw, 44px);
     letter-spacing: -0.045em;
     line-height: 1.05;
   }
@@ -2734,11 +2740,11 @@ html.ie-field-locked .ie-ticker {
     display: block;
     position: absolute;
     left: 50%;
-    top: 44%;
+    top: 46%;
     transform: translate(-50%, -50%);
     z-index: -1;
     font-family: var(--font-ie);
-    font-size: clamp(120px, 42vw, 180px);
+    font-size: clamp(110px, 38vw, 160px);
     font-weight: 600;
     letter-spacing: -0.08em;
     line-height: 0.8;
@@ -2749,36 +2755,39 @@ html.ie-field-locked .ie-ticker {
   .ie-field-desc {
     margin: 0 auto;
     max-width: 30ch;
-    font-size: 15px;
-    line-height: 1.55;
+    font-size: 14px;
+    line-height: 1.5;
     color: rgba(255, 255, 255, 0.72);
   }
   .ie-field-rail {
     left: 10px;
-    top: 42%;
+    top: 38%;
     z-index: 5;
   }
-  /* Outro: fila compacta sobre el arco, sin pelear el layout */
+  /* CTAs fuera del hueco: ocultos hasta el último sector */
   .ie-field-outro {
+    display: none;
+  }
+  .ie-field-outro.is-last {
+    display: flex;
     position: absolute;
     left: 16px;
     right: 16px;
-    bottom: calc(min(38vw, 210px) + 8px);
-    z-index: 4;
-    display: flex;
+    bottom: calc(var(--drum-clip) + 12px);
+    z-index: 5;
     flex-direction: column;
     align-items: center;
     gap: 8px;
     padding: 0;
   }
-  .ie-field-outro p {
+  .ie-field-outro.is-last p {
     font-size: 10px;
   }
-  .ie-field-outro .ie-hero-actions {
+  .ie-field-outro.is-last .ie-hero-actions {
     margin: 0;
     gap: 8px;
   }
-  .ie-field-outro .ie-btn {
+  .ie-field-outro.is-last .ie-btn {
     padding: 10px 16px;
     font-size: 12px;
   }

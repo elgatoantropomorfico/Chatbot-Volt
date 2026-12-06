@@ -235,7 +235,6 @@ function SectorField() {
       style={{
         ['--field-hue' as string]: sector.hue,
         ['--field-hue2' as string]: sector.hue2,
-        ['--ring-rot' as string]: `${ringRot}deg`,
       }}
     >
       <div className="ie-field-stage">
@@ -281,7 +280,13 @@ function SectorField() {
               <img src="/logo_real_volt.svg" alt="" width={42} height={42} className="ie-field-bolt" />
             </div>
 
-            <div className="ie-field-ring">
+            <div
+              className="ie-field-ring"
+              style={{
+                ['--ring-rot' as string]: `${ringRot}deg`,
+                ['--counter' as string]: `${-ringRot}deg`,
+              }}
+            >
               {nodes.map((n) => (
                 <button
                   key={n.id}
@@ -320,7 +325,7 @@ function SectorField() {
           ))}
         </div>
 
-        <div className="ie-field-outro">
+        <div className={`ie-field-outro${index === SECTORS.length - 1 ? ' is-last' : ''}`}>
           <p>¿Otro rubro?</p>
           <div className="ie-hero-actions">
             <a href={DEMO_MAILTO} className="ie-btn ie-btn-primary">
