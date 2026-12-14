@@ -88,7 +88,7 @@ export async function zohoSyncRoutes(app: FastifyInstance) {
       const result = await ZohoSyncService.runPartialBatchForTenant({
         tenantId,
         triggeredBy: 'manual',
-        triggeredByUserId: user.id,
+        triggeredByUserId: (user as any).userId || null,
       });
       const run = await prisma.zohoSyncRun.findUnique({ where: { id: result.runId } });
       return reply.send({ result, run });
