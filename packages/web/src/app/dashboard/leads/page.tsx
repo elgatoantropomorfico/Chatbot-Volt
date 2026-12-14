@@ -41,7 +41,7 @@ export default function LeadsPage() {
   const [leadAppointments, setLeadAppointments] = useState<any[]>([]);
   const [zohoFields, setZohoFields] = useState<any[]>([]);
   const [pilotFields, setPilotFields] = useState<any[]>([]);
-  const [syncing, setSyncing] = useState(false);
+  const [syncing, setSyncing] = useState<'closed' | 'partial' | null>(null);
   const [pilotSyncing, setPilotSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [pilotSyncMsg, setPilotSyncMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -192,18 +192,18 @@ export default function LeadsPage() {
     }
   }
 
-  async function syncToZoho() {
+  async function syncToZoho(mode: 'closed' | 'partial') {
     if (!selectedLead) return;
-    setSyncing(true);
+    setSyncing(mode);
     setSyncMsg(null);
     try {
-      const res = await api.syncLeadToZoho(selectedLead.id);
+      const res = await api.syncLeadToZoho(selectedLead.id, mode);
       setSyncMsg({ type: 'ok', text: res.message });
       await selectLead(selectedLead.id);
     } catch (err: any) {
       setSyncMsg({ type: 'err', text: err.message || 'Error al sincronizar' });
     } finally {
-      setSyncing(false);
+      setSyncing(null);
     }
   }
 
@@ -594,15 +594,28 @@ export default function LeadsPage() {
                     <span>{new Date(selectedLead.zohoLastSyncAt).toLocaleString('es-AR')}</span>
                   </div>
                 )}
-                <button
-                  className={styles.noteBtn}
-                  onClick={syncToZoho}
-                  disabled={syncing}
-                  style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 6 }}
-                >
-                  <RefreshCw size={13} className={syncing ? 'spin' : ''} />
-                  {syncing ? 'Sincronizando...' : 'Actualizar en Zoho'}
-                </button>
+                <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <button
+                    className={styles.noteBtn}
+                    onClick={() => syncToZoho('closed')}
+                    disabled={!!syncing}
+                    style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+                    title="Contacto completo: datos mapeados + nota + tag Chatbot_Cerrado"
+                  >
+                    <RefreshCw size={13} className={syncing === 'closed' ? 'spin' : ''} />
+                    {syncing === 'closed' ? 'Sincronizando...' : 'Zoho · Cerrado'}
+                  </button>
+                  <button
+                    className={styles.noteBtn}
+                    onClick={() => syncToZoho('partial')}
+                    disabled={!!syncing}
+                    style={{ display: 'flex', alignItems: 'center', gap: 6, opacity: 0.92 }}
+                    title="Parcial: lo disponible + nota + tag Chatbot_Parcial (no degrada un cerrado)"
+                  >
+                    <RefreshCw size={13} className={syncing === 'partial' ? 'spin' : ''} />
+                    {syncing === 'partial' ? 'Sincronizando...' : 'Zoho · Parcial'}
+                  </button>
+                </div>
                 {syncMsg && (
                   <div style={{
                     marginTop: 8,

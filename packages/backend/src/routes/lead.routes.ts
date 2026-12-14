@@ -224,11 +224,12 @@ export async function leadRoutes(app: FastifyInstance) {
     return reply.send({ photos });
   });
 
-  // Manual Zoho sync for a lead
+  // Manual Zoho sync for a lead — body.mode: 'closed' | 'partial' (default auto)
   app.post('/:id/sync-zoho', {
     preHandler: [requireRole('superadmin', 'tenant_admin')],
   }, async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = request.params as { id: string };
+    const body = (request.body || {}) as { mode?: string };
     const lead = await prisma.lead.findUnique({ where: { id } });
     if (!lead) return reply.status(404).send({ error: 'Lead not found' });
 
@@ -237,10 +238,13 @@ export async function leadRoutes(app: FastifyInstance) {
       return reply.status(403).send({ error: 'Forbidden' });
     }
 
+    const mode =
+      body.mode === 'closed' || body.mode === 'partial' ? body.mode : undefined;
+
     try {
-      const result = await ZohoSyncService.syncLeadToZoho(lead.id, lead.tenantId);
+      const result = await ZohoSyncService.syncLeadToZoho(lead.id, lead.tenantId, mode);
       return reply.send({
-        message: `Lead ${result.action} in Zoho`,
+        message: `Lead ${result.action} in Zoho (${result.mode})`,
         zohoContactId: result.zohoContactId,
         mode: result.mode,
       });

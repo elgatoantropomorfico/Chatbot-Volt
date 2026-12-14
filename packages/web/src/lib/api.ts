@@ -218,7 +218,12 @@ class ApiClient {
   async deleteZohoField(id: string) { return this.fetch<{ message: string }>(`/zoho-fields/${id}`, { method: 'DELETE' }); }
 
   // Zoho Sync
-  async syncLeadToZoho(leadId: string) { return this.fetch<{ message: string; zohoContactId: string }>(`/leads/${leadId}/sync-zoho`, { method: 'POST' }); }
+  async syncLeadToZoho(leadId: string, mode?: 'closed' | 'partial') {
+    return this.fetch<{ message: string; zohoContactId?: string; mode?: string }>(
+      `/leads/${leadId}/sync-zoho`,
+      { method: 'POST', body: mode ? { mode } : {} },
+    );
+  }
 
   // Pilot Field Configs
   async getPilotFields(tenantId?: string) {

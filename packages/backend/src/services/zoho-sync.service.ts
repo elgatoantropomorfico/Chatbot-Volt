@@ -17,12 +17,14 @@ export type ZohoSyncMode = 'closed' | 'partial';
 
 export class ZohoSyncService {
   /**
-   * Backward-compatible entry: sync latest conversation as closed if ready,
-   * otherwise as partial when possible.
+   * Sync latest conversation. `mode` optional:
+   * - explicit 'closed' | 'partial' from panel buttons
+   * - if omitted, auto: closed when ready, else partial
    */
   static async syncLeadToZoho(
     leadId: string,
     tenantId: string,
+    modeOverride?: ZohoSyncMode,
   ): Promise<{ action: 'created' | 'updated' | 'skipped'; zohoContactId?: string; mode?: ZohoSyncMode }> {
     const lead = await prisma.lead.findUnique({ where: { id: leadId } });
     if (!lead) throw new Error('Lead not found');
@@ -35,9 +37,9 @@ export class ZohoSyncService {
       throw new Error('No conversation found for lead');
     }
 
-    const mode: ZohoSyncMode = LeadProfileService.isReadyForZoho(lead as any)
-      ? 'closed'
-      : 'partial';
+    const mode: ZohoSyncMode =
+      modeOverride ||
+      (LeadProfileService.isReadyForZoho(lead as any) ? 'closed' : 'partial');
 
     return this.syncConversationToZoho({
       tenantId,
