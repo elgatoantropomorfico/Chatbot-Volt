@@ -220,29 +220,19 @@ export class LeadProfileService {
     };
   }
 
-  /** Solo extrae el dato del paso actual del flujo Zoho (evita saltar la confirmación de oferta) */
+  /**
+   * Post-extracción Zoho: NO descartar datos porque falte un obligatorio.
+   * El orden conversacional (oferta → nombre → email → …) vive en el prompt del bot;
+   * la readiness de sync cerrado sigue exigiendo email+etc. Pero DNI/modalidad/período
+   * (u otros) que el usuario ya dio deben persistirse aunque el email esté vacío.
+   * Mismo criterio que Gabinete/Pilot: no perder espectro por un campo faltante.
+   */
   static applyZohoExtractionGuards(
-    lead: Record<string, any>,
+    _lead: Record<string, any>,
     extracted: ExtractedLeadData,
-    fieldConfigs: Array<{ localKey: string; label: string; description?: string | null; isRequired?: boolean }>,
+    _fieldConfigs: Array<{ localKey: string; label: string; description?: string | null; isRequired?: boolean }>,
   ): ExtractedLeadData {
-    const result = { ...extracted };
-    const capture = this.getZohoCaptureState(lead, fieldConfigs);
-    const nextKey = capture.next?.localKey;
-    const allowed = new Set<string>(['intentLevel']);
-
-    if (nextKey === 'full_name') {
-      allowed.add('firstName');
-      allowed.add('lastName');
-      allowed.add('fullName');
-    } else if (nextKey) {
-      allowed.add(nextKey);
-    }
-
-    for (const key of Object.keys(result)) {
-      if (!allowed.has(key)) delete result[key];
-    }
-    return result;
+    return { ...extracted };
   }
 
   /**

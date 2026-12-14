@@ -235,7 +235,8 @@ Reglas PILOT (concesionaria):
     const zohoNameRules = isZohoTenant ? `
 Reglas ZOHO (educación):
 - offerInterest: SOLO si el usuario CONFIRMÓ interés en un programa concreto de la lista (ej: "sí, ese curso", "me interesa el Curso 2", "quiero inscribirme en..."). Si solo PREGUNTÓ información sin confirmar cuál le interesa o si quiere inscribirse, devolvé null aunque haya nombrado un programa.
-- No extraigas nombre, email, modalidad, DNI ni período si offerInterest todavía no figura en "Datos ya conocidos".
+- Extraé TODO lo que el usuario haya dicho con claridad (nombre, email, modalidad, DNI, período), aunque falte otro dato obligatorio. Nunca dejes null un dato explícito solo porque falta el email u otro campo.
+- Si confirmó modalidad (presencial / a distancia / híbrido), cargala. Si dio un DNI numérico, cargalo. Si afirmó un año/período (ej. 2027), cargalo.
 - Revisá TODA la conversación, no solo el último mensaje.
 ` : '';
 
