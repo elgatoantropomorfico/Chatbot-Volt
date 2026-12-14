@@ -24,33 +24,32 @@ const ZOHO_CONFIG = {
   },
 };
 
+// zohoPicklistValue = texto exacto del picklist Zoho "Programa". Cambiá solo ese campo si Zoho difiere.
 const OFFERS = [
   {
-    name: 'Curso 1',
-    slug: 'curso-1',
-    zohoPicklistValue: 'Curso 1',
-    synonymsJson: ['curso uno', 'primer curso', 'curso 1'],
-    keywordsJson: ['curso', 'uno', '1'],
-    description: 'Curso 1 de IUDI',
+    name: 'Laboratorios de Datos e IA',
+    slug: 'oferta-1',
+    zohoPicklistValue: 'Laboratorios de Datos e IA',
+    synonymsJson: ['laboratorios de datos e ia', 'laboratorio de datos', 'lab de datos', 'datos e ia'],
+    keywordsJson: ['laboratorio', 'datos', 'ia', 'analisis'],
+    description: 'Curso / laboratorio ejecutivo.',
     sortOrder: 1,
   },
   {
-    name: 'Curso 2',
-    slug: 'curso-2',
-    zohoPicklistValue: 'Curso 2',
-    synonymsJson: ['curso dos', 'segundo curso', 'curso 2'],
-    keywordsJson: ['curso', 'dos', '2'],
-    description: 'Curso 2 de IUDI',
+    name: 'Licenciatura en Administración',
+    slug: 'lic-administracion',
+    zohoPicklistValue: 'Licenciatura en Administración',
+    synonymsJson: [
+      'licenciatura en administración',
+      'licenciatura en administracion',
+      'lic en administración',
+      'administración',
+      'administracion',
+      'carrera de administración',
+    ],
+    keywordsJson: ['administracion', 'licenciatura', 'grado', 'carrera', 'lic'],
+    description: 'Carrera de grado. Value Zoho editable cuando confirmen el picklist.',
     sortOrder: 2,
-  },
-  {
-    name: 'Curso 3',
-    slug: 'curso-3',
-    zohoPicklistValue: 'Curso 3',
-    synonymsJson: ['curso tres', 'tercer curso', 'curso 3'],
-    keywordsJson: ['curso', 'tres', '3'],
-    description: 'Curso 3 de IUDI',
-    sortOrder: 3,
   },
 ];
 

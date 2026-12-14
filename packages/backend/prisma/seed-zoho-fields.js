@@ -57,10 +57,30 @@ const FIELDS = [
     fieldType: 'picklist',
     isRequired: true,
     sortOrder: 6,
+    // value = texto exacto del picklist Zoho "Programa". Cambiá solo value si Zoho difiere.
     optionsJson: [
-      { value: 'Curso 1', slug: 'curso-1', aliases: ['curso uno', 'primer curso', 'curso 1'], keywords: ['curso', 'uno', '1'], description: 'Curso 1 de IUDI' },
-      { value: 'Curso 2', slug: 'curso-2', aliases: ['curso dos', 'segundo curso', 'curso 2'], keywords: ['curso', 'dos', '2'], description: 'Curso 2 de IUDI' },
-      { value: 'Curso 3', slug: 'curso-3', aliases: ['curso tres', 'tercer curso', 'curso 3'], keywords: ['curso', 'tres', '3'], description: 'Curso 3 de IUDI' },
+      {
+        value: 'Laboratorios de Datos e IA',
+        slug: 'oferta-1',
+        aliases: ['laboratorios de datos e ia', 'laboratorio de datos', 'lab de datos', 'datos e ia', 'análisis de datos', 'analisis de datos'],
+        keywords: ['laboratorio', 'datos', 'ia', 'analisis'],
+        description: 'Curso / laboratorio ejecutivo. Detalle en web /cursos/laboratorios-datos-ia.',
+      },
+      {
+        value: 'Licenciatura en Administración',
+        slug: 'lic-administracion',
+        aliases: [
+          'licenciatura en administración',
+          'licenciatura en administracion',
+          'lic en administración',
+          'lic en administracion',
+          'administración',
+          'administracion',
+          'carrera de administración',
+        ],
+        keywords: ['administracion', 'licenciatura', 'grado', 'carrera', 'lic'],
+        description: 'Carrera de grado. Informar con web /carreras/administracion. Value Zoho editable.',
+      },
     ],
   },
   {

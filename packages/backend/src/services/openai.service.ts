@@ -54,6 +54,19 @@ export class OpenAIService {
 
     let systemPrompt = botSettings.systemPrompt;
 
+    // Web sync owns the academic/catalog narrative for IUDI-like tenants.
+    // Skip e-commerce skeleton sections that would duplicate CONOCIMIENTO WEB.
+    let webSyncOwnsCatalog = false;
+    try {
+      const webCtxEarly = await prisma.tenantWebContext.findUnique({
+        where: { tenantId },
+        select: { enabled: true, webContextMarkdown: true },
+      });
+      webSyncOwnsCatalog = !!(webCtxEarly?.enabled && webCtxEarly.webContextMarkdown);
+    } catch {
+      webSyncOwnsCatalog = false;
+    }
+
     // Compile promptBuilderJson into context
     const pb = (botSettings as any).promptBuilderJson as Record<string, any> | null;
     if (pb) {
@@ -107,8 +120,8 @@ export class OpenAIService {
         if (parts.length) sections.push(`[CONTACTO]\n${parts.join('\n')}`);
       }
 
-      // Products/Services
-      if (pb.products) {
+      // Products / shipping / promos / policies: only when web sync is NOT the catalog source
+      if (!webSyncOwnsCatalog && pb.products) {
         const p = pb.products;
         const parts: string[] = [];
         if (p.categories) {
@@ -133,8 +146,7 @@ export class OpenAIService {
         if (parts.length) sections.push(`[PRODUCTOS/SERVICIOS]\n${parts.join('\n\n')}`);
       }
 
-      // Shipping & Payments
-      if (pb.shipping) {
+      if (!webSyncOwnsCatalog && pb.shipping) {
         const s = pb.shipping;
         const parts: string[] = [];
         if (s.methods) parts.push(`Métodos de envío: ${s.methods}`);
@@ -145,8 +157,7 @@ export class OpenAIService {
         if (parts.length) sections.push(`[ENVÍOS Y PAGOS]\n${parts.join('\n')}`);
       }
 
-      // Promotions
-      if (pb.promotions) {
+      if (!webSyncOwnsCatalog && pb.promotions) {
         const pr = pb.promotions;
         const parts: string[] = [];
         if (pr.active) parts.push(pr.active);
@@ -155,8 +166,7 @@ export class OpenAIService {
         if (parts.length) sections.push(`[PROMOCIONES VIGENTES]\n${parts.join('\n')}`);
       }
 
-      // Policies
-      if (pb.policies) {
+      if (!webSyncOwnsCatalog && pb.policies) {
         const po = pb.policies;
         const parts: string[] = [];
         if (po.returns) parts.push(`Devoluciones: ${po.returns}`);

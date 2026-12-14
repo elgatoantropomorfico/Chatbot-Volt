@@ -67,6 +67,8 @@ const TABS: { id: TabId; label: string; icon: any; group: string }[] = [
 ];
 
 const HIDDEN_WHEN_CATALOG_V2: TabId[] = ['products', 'shipping', 'promotions', 'policies'];
+/** Same e-commerce skeleton — hide when academic catalog comes from web sync (IUDI). */
+const HIDDEN_WHEN_WEB_SYNC: TabId[] = ['products', 'shipping', 'promotions', 'policies'];
 
 export default function BotSettingsPage() {
   const { user, isSuperAdmin, isTenantAdmin } = useAuth();
@@ -147,17 +149,23 @@ export default function BotSettingsPage() {
       } catch {
         setFlowPreview(null);
       }
+      // Prefetch web sync so we can hide Productos/Envíos when the catalog is web-backed.
+      void loadWebSync(tenantId);
     } catch (err) {
       setSettings(null);
     } finally { setLoading(false); }
   }
 
+  const webCtx = webSyncStatus?.context;
+  const hideEcommerceSkeleton =
+    catalogV2 || !!(webCtx?.enabled && webCtx?.webContextMarkdown);
+
   useEffect(() => {
     if (!bookingFlagsReady) return;
-    if (catalogV2 && HIDDEN_WHEN_CATALOG_V2.includes(activeTab)) {
+    if (hideEcommerceSkeleton && HIDDEN_WHEN_CATALOG_V2.includes(activeTab)) {
       setActiveTab('business');
     }
-  }, [bookingFlagsReady, catalogV2, activeTab]);
+  }, [bookingFlagsReady, hideEcommerceSkeleton, activeTab]);
 
   async function loadWebSync(tenantId: string) {
     if (!tenantId) return;
@@ -1048,11 +1056,12 @@ export default function BotSettingsPage() {
   const visibleTabs = useMemo(() => {
     // Hasta saber el flag, ocultamos secciones que en v2 no van (evita flash en Gabinete).
     // En tenants v1 aparecen apenas ready=true.
-    if (!bookingFlagsReady || catalogV2) {
-      return TABS.filter((t) => !HIDDEN_WHEN_CATALOG_V2.includes(t.id));
+    // Con web sync (IUDI): el catálogo académico vive en Sincronización, no en Productos/Envíos.
+    if (!bookingFlagsReady || catalogV2 || hideEcommerceSkeleton) {
+      return TABS.filter((t) => !HIDDEN_WHEN_WEB_SYNC.includes(t.id));
     }
     return TABS;
-  }, [bookingFlagsReady, catalogV2]);
+  }, [bookingFlagsReady, catalogV2, hideEcommerceSkeleton]);
   const groups = [...new Set(visibleTabs.map((t) => t.group))];
   const activeTabData = visibleTabs.find((t) => t.id === activeTab) || TABS.find((t) => t.id === activeTab);
   const ActiveIcon = activeTabData?.icon;
