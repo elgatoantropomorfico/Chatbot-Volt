@@ -105,6 +105,15 @@ export default function IntegrationsPage() {
   const [createForm, setCreateForm] = useState({ tenantId: '', type: 'woocommerce' });
   const [editType, setEditType] = useState<string>('woocommerce');
   const [saveMsg, setSaveMsg] = useState('');
+  const [zohoRuns, setZohoRuns] = useState<any[]>([]);
+  const [zohoMeta, setZohoMeta] = useState<{ cronToday?: boolean; cordobaDay?: string; scheduleHint?: string } | null>(null);
+  const [zohoLogsLoading, setZohoLogsLoading] = useState(false);
+  const [zohoLogsMsg, setZohoLogsMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [zohoRunning, setZohoRunning] = useState(false);
+  const [expandedRunId, setExpandedRunId] = useState<string | null>(null);
+
+  const zohoIntegration = integrations.find((i) => i.type === 'zoho_crm');
+  const zohoTenantId = zohoIntegration?.tenantId || user?.tenantId || null;
 
   const loadIntegrations = useCallback(async () => {
     setLoading(true);
@@ -115,12 +124,34 @@ export default function IntegrationsPage() {
     finally { setLoading(false); }
   }, []);
 
+  const loadZohoLogs = useCallback(async (tenantId: string) => {
+    setZohoLogsLoading(true);
+    setZohoLogsMsg(null);
+    try {
+      const res = await api.getZohoSyncRuns(tenantId, 40);
+      setZohoRuns(res.runs || []);
+      setZohoMeta(res.meta || null);
+    } catch (err: any) {
+      setZohoRuns([]);
+      setZohoMeta(null);
+      setZohoLogsMsg({ type: 'err', text: err.message || 'No se pudieron cargar los logs Zoho' });
+    } finally {
+      setZohoLogsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     loadIntegrations();
     if (isSuperAdmin) {
       api.getTenants().then(d => setTenants(d.tenants)).catch(console.error);
     }
   }, [loadIntegrations, isSuperAdmin]);
+
+  useEffect(() => {
+    if (zohoTenantId && zohoIntegration) {
+      loadZohoLogs(zohoTenantId);
+    }
+  }, [zohoTenantId, zohoIntegration?.id, loadZohoLogs]);
 
   function openEdit(integration: any) {
     const c = integration.config || {};
@@ -911,6 +942,184 @@ export default function IntegrationsPage() {
               ))}
             </div>
           )}
+
+      {/* Logs Zoho — pasadas del cron / manual */}
+      {zohoIntegration && zohoTenantId && (
+        <div style={{ marginTop: 28, padding: 20, borderRadius: 'var(--radius-md)', border: '1px solid rgba(245, 158, 11, 0.25)', background: 'rgba(245, 158, 11, 0.04)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Logs Zoho</h2>
+              <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--color-text-muted)', maxWidth: 520 }}>
+                Historial de pasadas del batch parcial. Cron: 1×/día tras las 07:00 (Córdoba). Los casos viejos los cargás a mano desde Leads; lo nuevo entra por este cron.
+              </p>
+              {zohoMeta && (
+                <p style={{ margin: '8px 0 0', fontSize: 12, color: '#f59e0b' }}>
+                  Día Córdoba: <strong>{zohoMeta.cordobaDay}</strong>
+                  {' · '}
+                  Cron hoy: <strong>{zohoMeta.cronToday ? 'ya corrió' : 'pendiente'}</strong>
+                </p>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                className="volt-btn-ghost"
+                disabled={zohoLogsLoading || zohoRunning}
+                onClick={() => loadZohoLogs(zohoTenantId)}
+                style={{ fontSize: 12 }}
+              >
+                Actualizar
+              </button>
+              {zohoIntegration.status === 'active' && (isSuperAdmin || isTenantAdmin) && (
+                <button
+                  type="button"
+                  className="volt-btn-primary"
+                  disabled={zohoRunning}
+                  onClick={async () => {
+                    setZohoRunning(true);
+                    setZohoLogsMsg(null);
+                    try {
+                      const res = await api.runZohoPartialBatch(zohoTenantId);
+                      setZohoLogsMsg({
+                        type: 'ok',
+                        text: res.run?.summary || `Batch ${res.result?.status}`,
+                      });
+                      await loadZohoLogs(zohoTenantId);
+                      setExpandedRunId(res.run?.id || null);
+                    } catch (err: any) {
+                      setZohoLogsMsg({ type: 'err', text: err.message || 'Error al correr batch' });
+                    } finally {
+                      setZohoRunning(false);
+                    }
+                  }}
+                  style={{ fontSize: 12 }}
+                >
+                  {zohoRunning ? 'Ejecutando…' : 'Correr parcial ahora'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {zohoLogsMsg && (
+            <div style={{
+              marginTop: 10,
+              fontSize: 12,
+              color: zohoLogsMsg.type === 'ok' ? 'var(--color-success)' : 'var(--color-danger)',
+            }}>
+              {zohoLogsMsg.text}
+            </div>
+          )}
+
+          {zohoLogsLoading ? (
+            <p style={{ marginTop: 14, fontSize: 13, color: 'var(--color-text-muted)' }}>Cargando logs…</p>
+          ) : zohoRuns.length === 0 ? (
+            <p style={{ marginTop: 14, fontSize: 13, color: 'var(--color-text-muted)' }}>
+              Todavía no hay pasadas registradas.
+            </p>
+          ) : (
+            <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {zohoRuns.map((run) => {
+                const open = expandedRunId === run.id;
+                const details = Array.isArray(run.detailsJson) ? run.detailsJson : [];
+                return (
+                  <div
+                    key={run.id}
+                    style={{
+                      border: '1px solid var(--color-border)',
+                      borderRadius: 'var(--radius-sm)',
+                      background: 'var(--color-bg-secondary)',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setExpandedRunId(open ? null : run.id)}
+                      style={{
+                        width: '100%',
+                        textAlign: 'left',
+                        padding: '10px 12px',
+                        background: 'transparent',
+                        border: 0,
+                        cursor: 'pointer',
+                        color: 'var(--color-text)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: 13, fontWeight: 600 }}>
+                          {new Date(run.startedAt).toLocaleString('es-AR')}
+                          {' · '}
+                          {run.triggeredBy === 'cron' ? 'Cron' : 'Manual'}
+                          {' · '}
+                          <span style={{
+                            color:
+                              run.status === 'success' ? 'var(--color-success)'
+                                : run.status === 'failed' ? 'var(--color-danger)'
+                                  : run.status === 'partial' ? '#f59e0b'
+                                    : 'var(--color-text-muted)',
+                          }}>
+                            {run.status}
+                          </span>
+                        </span>
+                        <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>
+                          cand {run.candidates} · sync {run.synced} · skip {run.skipped} · review {run.needsReview} · err {run.errors}
+                        </span>
+                      </div>
+                      {run.summary && (
+                        <div style={{ marginTop: 4, fontSize: 12, color: 'var(--color-text-muted)' }}>
+                          {run.summary}
+                        </div>
+                      )}
+                    </button>
+                    {open && (
+                      <div style={{ padding: '0 12px 12px', borderTop: '1px solid var(--color-border)' }}>
+                        {details.length === 0 ? (
+                          <p style={{ margin: '10px 0 0', fontSize: 12, color: 'var(--color-text-muted)' }}>
+                            Sin detalle por conversación.
+                          </p>
+                        ) : (
+                          <div style={{ marginTop: 10, maxHeight: 320, overflow: 'auto' }}>
+                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+                              <thead>
+                                <tr style={{ textAlign: 'left', color: 'var(--color-text-muted)' }}>
+                                  <th style={{ padding: '4px 6px' }}>Lead</th>
+                                  <th style={{ padding: '4px 6px' }}>Tel</th>
+                                  <th style={{ padding: '4px 6px' }}>Modo</th>
+                                  <th style={{ padding: '4px 6px' }}>Resultado</th>
+                                  <th style={{ padding: '4px 6px' }}>Motivo / detalle</th>
+                                  <th style={{ padding: '4px 6px' }}>Contacto Zoho</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {details.map((d: any, idx: number) => (
+                                  <tr key={idx} style={{ borderTop: '1px solid var(--color-border)' }}>
+                                    <td style={{ padding: '5px 6px', fontFamily: 'monospace' }}>
+                                      {(d.leadId || '').slice(0, 8)}…
+                                    </td>
+                                    <td style={{ padding: '5px 6px' }}>{d.phoneMasked || '—'}</td>
+                                    <td style={{ padding: '5px 6px' }}>{d.mode || '—'}</td>
+                                    <td style={{ padding: '5px 6px', fontWeight: 600 }}>{d.result}</td>
+                                    <td style={{ padding: '5px 6px', color: 'var(--color-text-muted)', wordBreak: 'break-word' }}>
+                                      {[d.reason, d.detail].filter(Boolean).join(' — ') || '—'}
+                                    </td>
+                                    <td style={{ padding: '5px 6px', fontFamily: 'monospace' }}>
+                                      {d.zohoContactId ? `${String(d.zohoContactId).slice(0, 10)}…` : '—'}
+                                      {d.noteId ? ` / note ${String(d.noteId).slice(0, 8)}…` : ''}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

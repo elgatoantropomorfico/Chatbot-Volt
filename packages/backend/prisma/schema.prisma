@@ -127,6 +127,19 @@ enum WebSyncRunStatus {
   skipped_no_changes
 }
 
+enum ZohoSyncTrigger {
+  cron
+  manual
+}
+
+enum ZohoSyncRunStatus {
+  running
+  success
+  partial
+  failed
+  skipped
+}
+
 enum LeadRequestStatus {
   in_progress
   completed
@@ -196,6 +209,7 @@ model Tenant {
   appointments      Appointment[]
   webContext        TenantWebContext?
   webSyncRuns       WebSyncRun[]
+  zohoSyncRuns      ZohoSyncRun[]
 
   @@map("tenants")
 }
@@ -782,4 +796,28 @@ model WebSyncRun {
 
   @@index([tenantId, startedAt])
   @@map("web_sync_runs")
+}
+
+/// Historial de pasadas Zoho (cron parcial / manual)
+model ZohoSyncRun {
+  id                String            @id @default(cuid())
+  tenantId          String            @map("tenant_id")
+  triggeredBy       ZohoSyncTrigger   @map("triggered_by")
+  triggeredByUserId String?           @map("triggered_by_user_id")
+  startedAt         DateTime          @default(now()) @map("started_at")
+  finishedAt        DateTime?         @map("finished_at")
+  status            ZohoSyncRunStatus @default(running)
+  candidates        Int               @default(0)
+  synced            Int               @default(0)
+  skipped           Int               @default(0)
+  errors            Int               @default(0)
+  needsReview       Int               @default(0) @map("needs_review")
+  summary           String?
+  /// Array de { conversationId, leadId, phoneMasked, mode, result, reason?, zohoContactId?, noteId? }
+  detailsJson       Json?             @map("details_json")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, startedAt])
+  @@map("zoho_sync_runs")
 }

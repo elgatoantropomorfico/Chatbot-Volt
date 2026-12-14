@@ -256,6 +256,22 @@ class ApiClient {
   async getWebSyncRuns(tenantId: string, limit = 30) {
     return this.fetch<{ runs: any[] }>(`/web-sync/${tenantId}/runs?limit=${limit}`);
   }
+
+  async getZohoSyncRuns(tenantId: string, limit = 30) {
+    return this.fetch<{
+      runs: any[];
+      meta: { cronToday: boolean; cordobaDay: string; scheduleHint: string };
+    }>(`/zoho-sync/${tenantId}/runs?limit=${limit}`);
+  }
+  async getZohoSyncRun(tenantId: string, runId: string) {
+    return this.fetch<{ run: any }>(`/zoho-sync/${tenantId}/runs/${runId}`);
+  }
+  async runZohoPartialBatch(tenantId: string) {
+    return this.fetch<{ result: any; run: any }>(`/zoho-sync/${tenantId}/run-partial`, {
+      method: 'POST',
+      body: {},
+    });
+  }
   async enableWebSync(tenantId: string, data?: { enabled?: boolean; baseUrl?: string }) {
     return this.fetch<{ context: any }>(`/web-sync/${tenantId}/enable`, { method: 'POST', body: data || { enabled: true } });
   }

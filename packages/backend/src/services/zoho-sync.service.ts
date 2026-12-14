@@ -226,23 +226,84 @@ export class ZohoSyncService {
     }
   }
 
+  /** Cordoba calendar day key YYYY-MM-DD */
+  static cordobaDayKey(d = new Date()): string {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Argentina/Cordoba',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(d);
+    const get = (t: string) => parts.find((p) => p.type === t)?.value || '';
+    return `${get('year')}-${get('month')}-${get('day')}`;
+  }
+
+  /** True if a finished cron run already exists today (Cordoba) for this tenant. */
+  static async hasCronRunToday(tenantId: string): Promise<boolean> {
+    const dayKey = this.cordobaDayKey();
+    // Approx window: last 36h then filter by Cordoba day (avoids TZ math in SQL)
+    const since = new Date(Date.now() - 36 * 60 * 60 * 1000);
+    const runs = await prisma.zohoSyncRun.findMany({
+      where: {
+        tenantId,
+        triggeredBy: 'cron',
+        startedAt: { gte: since },
+        status: { not: 'running' },
+      },
+      select: { startedAt: true },
+    });
+    return runs.some((r) => this.cordobaDayKey(r.startedAt) === dayKey);
+  }
+
+  static async listRuns(tenantId: string, limit = 30) {
+    return prisma.zohoSyncRun.findMany({
+      where: { tenantId },
+      orderBy: { startedAt: 'desc' },
+      take: Math.min(Math.max(limit, 1), 100),
+    });
+  }
+
+  static maskPhone(phone: string | null | undefined): string {
+    if (!phone) return '—';
+    const d = phone.replace(/\D/g, '');
+    if (d.length < 4) return '***';
+    return `***${d.slice(-4)}`;
+  }
+
   /**
-   * Daily partial batch for all tenants with active zoho_crm.
-   * Skips conversations already closed-synced. No historical import beyond
-   * conversations that already exist and are pending/partial.
+   * Run partial batch for one tenant and persist a detailed ZohoSyncRun log.
    */
-  static async runDailyPartialCron(): Promise<{ tenants: number; synced: number; skipped: number; errors: number }> {
-    const integrations = await prisma.integration.findMany({
-      where: { type: 'zoho_crm', status: 'active' },
-      select: { tenantId: true },
+  static async runPartialBatchForTenant(params: {
+    tenantId: string;
+    triggeredBy: 'cron' | 'manual';
+    triggeredByUserId?: string | null;
+  }): Promise<{
+    runId: string;
+    status: string;
+    candidates: number;
+    synced: number;
+    skipped: number;
+    errors: number;
+    needsReview: number;
+  }> {
+    const { tenantId, triggeredBy, triggeredByUserId } = params;
+
+    const run = await prisma.zohoSyncRun.create({
+      data: {
+        tenantId,
+        triggeredBy,
+        triggeredByUserId: triggeredByUserId || null,
+        status: 'running',
+      },
     });
 
+    const details: Array<Record<string, any>> = [];
     let synced = 0;
     let skipped = 0;
     let errors = 0;
+    let needsReview = 0;
 
-    for (const { tenantId } of integrations) {
-      // Candidates: have customer activity, not closed-synced, modified or never synced
+    try {
       const conversations = await prisma.conversation.findMany({
         where: {
           tenantId,
@@ -256,31 +317,176 @@ export class ZohoSyncService {
         },
         orderBy: { updatedAt: 'desc' },
         take: 200,
-        select: { id: true, leadId: true },
+        select: { id: true, leadId: true, zohoSyncKind: true, zohoSyncStatus: true, zohoHistoryHash: true },
       });
 
       for (const conv of conversations) {
         const lead = await prisma.lead.findUnique({ where: { id: conv.leadId } });
+        const base = {
+          conversationId: conv.id,
+          leadId: conv.leadId,
+          phoneMasked: this.maskPhone(lead?.phone),
+          beforeKind: conv.zohoSyncKind,
+          beforeStatus: conv.zohoSyncStatus,
+        };
+
         if (!lead?.phone) {
           skipped += 1;
+          details.push({ ...base, result: 'skipped', reason: 'NO_PHONE' });
           continue;
         }
-        // Partial requires at least phone; create path may still go to needs_review
+
+        const mode: ZohoSyncMode = LeadProfileService.isReadyForZoho(lead as any)
+          ? 'closed'
+          : 'partial';
+
         try {
           const result = await this.syncConversationToZoho({
             tenantId,
             conversationId: conv.id,
-            mode: LeadProfileService.isReadyForZoho(lead as any) ? 'closed' : 'partial',
+            mode,
           });
-          if (result.action === 'skipped') skipped += 1;
-          else synced += 1;
-        } catch {
+
+          const after = await prisma.conversation.findUnique({
+            where: { id: conv.id },
+            select: {
+              zohoSyncKind: true,
+              zohoSyncStatus: true,
+              zohoNoteId: true,
+              zohoReviewReason: true,
+              zohoLastError: true,
+            },
+          });
+
+          if (after?.zohoSyncStatus === 'needs_review') {
+            needsReview += 1;
+            details.push({
+              ...base,
+              mode,
+              result: 'needs_review',
+              reason: after.zohoReviewReason || 'REVIEW',
+              detail: after.zohoLastError?.slice(0, 200),
+              zohoContactId: result.zohoContactId || lead.zohoContactId || null,
+              noteId: after.zohoNoteId || null,
+            });
+          } else if (result.action === 'skipped') {
+            skipped += 1;
+            details.push({
+              ...base,
+              mode,
+              result: 'skipped',
+              reason: 'UNCHANGED_OR_LOCKED_OR_ALREADY_CLOSED',
+              zohoContactId: result.zohoContactId || lead.zohoContactId || null,
+              noteId: after?.zohoNoteId || null,
+            });
+          } else {
+            synced += 1;
+            details.push({
+              ...base,
+              mode,
+              result: result.action,
+              afterKind: after?.zohoSyncKind,
+              afterStatus: after?.zohoSyncStatus,
+              zohoContactId: result.zohoContactId || null,
+              noteId: after?.zohoNoteId || null,
+            });
+          }
+        } catch (err: any) {
           errors += 1;
+          const after = await prisma.conversation.findUnique({
+            where: { id: conv.id },
+            select: { zohoSyncStatus: true, zohoReviewReason: true, zohoLastError: true, zohoNoteId: true },
+          });
+          if (after?.zohoSyncStatus === 'needs_review') needsReview += 1;
+          details.push({
+            ...base,
+            mode,
+            result: 'error',
+            reason: after?.zohoReviewReason || 'SYNC_ERROR',
+            detail: (after?.zohoLastError || err.message || 'error').slice(0, 240),
+            noteId: after?.zohoNoteId || null,
+          });
         }
       }
+
+      const candidates = conversations.length;
+      let status: 'success' | 'partial' | 'failed' | 'skipped' = 'success';
+      if (candidates === 0) status = 'skipped';
+      else if (errors > 0 && synced === 0 && needsReview === 0) status = 'failed';
+      else if (errors > 0 || needsReview > 0) status = 'partial';
+
+      const summary =
+        candidates === 0
+          ? 'Sin candidatos (ninguna conversación parcial pendiente con actividad).'
+          : `Candidatos ${candidates} · sync ${synced} · skip ${skipped} · review ${needsReview} · error ${errors}`;
+
+      await prisma.zohoSyncRun.update({
+        where: { id: run.id },
+        data: {
+          finishedAt: new Date(),
+          status,
+          candidates,
+          synced,
+          skipped,
+          errors,
+          needsReview,
+          summary,
+          detailsJson: details,
+        },
+      });
+
+      return { runId: run.id, status, candidates, synced, skipped, errors, needsReview };
+    } catch (err: any) {
+      await prisma.zohoSyncRun.update({
+        where: { id: run.id },
+        data: {
+          finishedAt: new Date(),
+          status: 'failed',
+          summary: (err.message || 'Batch failed').slice(0, 500),
+          detailsJson: details,
+          errors: errors + 1,
+        },
+      });
+      throw err;
+    }
+  }
+
+  /**
+   * Daily partial for all Zoho tenants. At most 1 cron pass per tenant per Cordoba day
+   * (persisted via ZohoSyncRun — survives worker restarts).
+   */
+  static async runDailyPartialCron(): Promise<{
+    tenants: number;
+    ran: number;
+    skippedAlreadyRan: number;
+    totals: { synced: number; skipped: number; errors: number; needsReview: number };
+  }> {
+    const integrations = await prisma.integration.findMany({
+      where: { type: 'zoho_crm', status: 'active' },
+      select: { tenantId: true },
+    });
+
+    let ran = 0;
+    let skippedAlreadyRan = 0;
+    const totals = { synced: 0, skipped: 0, errors: 0, needsReview: 0 };
+
+    for (const { tenantId } of integrations) {
+      if (await this.hasCronRunToday(tenantId)) {
+        skippedAlreadyRan += 1;
+        continue;
+      }
+      const result = await this.runPartialBatchForTenant({
+        tenantId,
+        triggeredBy: 'cron',
+      });
+      ran += 1;
+      totals.synced += result.synced;
+      totals.skipped += result.skipped;
+      totals.errors += result.errors;
+      totals.needsReview += result.needsReview;
     }
 
-    return { tenants: integrations.length, synced, skipped, errors };
+    return { tenants: integrations.length, ran, skippedAlreadyRan, totals };
   }
 
   // ── internals ───────────────────────────────────────────────────
