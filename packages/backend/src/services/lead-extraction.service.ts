@@ -42,6 +42,8 @@ export class LeadExtractionService {
     leadId: string;
     latestMessage: string;
     profileName: string | null;
+    /** Override message window (e.g. backfill over full history). */
+    messageTake?: number;
   }): Promise<ExtractedLeadData> {
     const { tenantId, conversationId, latestMessage, profileName } = params;
 
@@ -54,13 +56,14 @@ export class LeadExtractionService {
       where: { id: conversationId },
       select: { contextResetAt: true },
     });
+    const defaultTake = pilotIntegration ? 14 : 6;
     const messages = await prisma.message.findMany({
       where: {
         conversationId,
         ...(conv?.contextResetAt ? { createdAt: { gt: conv.contextResetAt } } : {}),
       },
       orderBy: { createdAt: 'desc' },
-      take: pilotIntegration ? 14 : 6,
+      take: params.messageTake && params.messageTake > 0 ? params.messageTake : defaultTake,
     });
 
     const conversationText = messages
