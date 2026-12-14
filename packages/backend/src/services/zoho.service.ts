@@ -133,7 +133,9 @@ export class ZohoService {
       return result.details.id;
     }
 
-    throw new Error(`Zoho create failed: ${JSON.stringify(response.data)}`);
+    const err: any = new Error(`Zoho create failed: ${JSON.stringify(response.data)}`);
+    err.response = { data: response.data };
+    throw err;
   }
 
   async updateContact(zohoContactId: string, leadData: Record<string, any>): Promise<void> {
@@ -152,7 +154,9 @@ export class ZohoService {
       return;
     }
 
-    throw new Error(`Zoho update failed: ${JSON.stringify(response.data)}`);
+    const err: any = new Error(`Zoho update failed: ${JSON.stringify(response.data)}`);
+    err.response = { data: response.data };
+    throw err;
   }
 
   async deleteContact(zohoContactId: string): Promise<void> {
@@ -172,7 +176,7 @@ export class ZohoService {
     throw new Error(`Zoho delete failed: ${JSON.stringify(response.data)}`);
   }
 
-  // ── Notes (CRM v8) ──────────────────────────────────────────────
+  // ── Notes (CRM v2 — mismo scope que Contacts; v8 dispara OAUTH_SCOPE_MISMATCH) ──
 
   async createNote(params: {
     zohoContactId: string;
@@ -183,16 +187,14 @@ export class ZohoService {
     const module = this.config.moduleApiName || 'Contacts';
 
     const response = await axios.post(
-      `${this.config.apiUrl}/crm/v8/Notes`,
+      `${this.config.apiUrl}/crm/v2/Notes`,
       {
         data: [
           {
             Note_Title: params.title,
             Note_Content: params.content,
-            Parent_Id: {
-              module: { api_name: module },
-              id: params.zohoContactId,
-            },
+            Parent_Id: params.zohoContactId,
+            se_module: module,
           },
         ],
       },
@@ -212,7 +214,7 @@ export class ZohoService {
     if (params.title) body.Note_Title = params.title;
 
     const response = await axios.put(
-      `${this.config.apiUrl}/crm/v8/Notes/${noteId}`,
+      `${this.config.apiUrl}/crm/v2/Notes/${noteId}`,
       { data: [body] },
       { headers: this.authHeaders(accessToken) },
     );
@@ -222,88 +224,82 @@ export class ZohoService {
     throw new Error(`Zoho update note failed: ${JSON.stringify(response.data)}`);
   }
 
-  // ── Tags (CRM v8) ───────────────────────────────────────────────
-
-  async listContactTags(): Promise<ZohoTagRef[]> {
-    const cacheKey = `${this.config.clientId}:${this.config.moduleApiName}`;
-    const cached = tagCache.get(cacheKey);
-    if (cached) return Array.from(cached.values());
-
-    const accessToken = await this.getAccessToken();
-    const response = await axios.get(`${this.config.apiUrl}/crm/v8/settings/tags`, {
-      headers: { Authorization: `Zoho-oauthtoken ${accessToken}` },
-      params: { module: this.config.moduleApiName || 'Contacts' },
-    });
-
-    const rows = response.data?.tags || response.data?.data || [];
-    const map = new Map<string, ZohoTagRef>();
-    for (const row of rows) {
-      const name = String(row.name || row.Name || '');
-      const id = String(row.id || row.Id || '');
-      if (name && id) map.set(name, { id, name });
-    }
-    tagCache.set(cacheKey, map);
-    return Array.from(map.values());
-  }
+  // ── Tags (CRM v2 por nombre — sin settings/tags de v8) ───────────
 
   /**
-   * Resolve Chatbot_Parcial / Chatbot_Cerrado by exact name.
-   * Does not create tags — throws TAGS_MISSING if either is absent.
+   * Nombres fijos acordados con IUDI. No consulta settings (evita scope mismatch).
+   * Si la etiqueta no existe en Zoho, add_tags fallará con mensaje claro.
    */
-  async resolveChatbotTags(): Promise<{ parcial: ZohoTagRef; cerrado: ZohoTagRef }> {
-    const tags = await this.listContactTags();
-    const byName = new Map(tags.map((t) => [t.name, t]));
-    const parcial = byName.get(ZOHO_TAG_PARCIAL);
-    const cerrado = byName.get(ZOHO_TAG_CERRADO);
-    if (!parcial || !cerrado) {
-      const missing = [!parcial && ZOHO_TAG_PARCIAL, !cerrado && ZOHO_TAG_CERRADO]
-        .filter(Boolean)
-        .join(', ');
-      const err = new Error(`Zoho tags missing in Contacts: ${missing}`);
-      (err as any).code = 'TAGS_MISSING';
-      throw err;
-    }
-    return { parcial, cerrado };
+  resolveChatbotTags(): { parcial: ZohoTagRef; cerrado: ZohoTagRef } {
+    return {
+      parcial: { id: ZOHO_TAG_PARCIAL, name: ZOHO_TAG_PARCIAL },
+      cerrado: { id: ZOHO_TAG_CERRADO, name: ZOHO_TAG_CERRADO },
+    };
   }
 
-  async addTagsToContact(zohoContactId: string, tagIds: string[]): Promise<void> {
-    if (!tagIds.length) return;
+  async addTagsToContact(zohoContactId: string, tagNames: string[]): Promise<void> {
+    if (!tagNames.length) return;
     const accessToken = await this.getAccessToken();
     const module = this.config.moduleApiName || 'Contacts';
+    const names = tagNames.join(',');
 
     const response = await axios.post(
-      `${this.config.apiUrl}/crm/v8/${module}/${zohoContactId}/actions/add_tags`,
-      { tags: tagIds.map((id) => ({ id })) },
-      { headers: this.authHeaders(accessToken) },
+      `${this.config.apiUrl}/crm/v2/${module}/${zohoContactId}/actions/add_tags`,
+      null,
+      {
+        headers: { Authorization: `Zoho-oauthtoken ${accessToken}` },
+        params: { tag_names: names },
+      },
     );
 
-    const ok =
-      response.data?.data?.[0]?.code === 'SUCCESS' ||
-      response.status === 200 ||
-      response.data?.code === 'SUCCESS';
-    if (!ok && response.data?.data?.[0]?.status === 'error') {
+    const row = response.data?.data?.[0];
+    if (row?.code && row.code !== 'SUCCESS' && row.status === 'error') {
       throw new Error(`Zoho add_tags failed: ${JSON.stringify(response.data)}`);
     }
   }
 
-  async removeTagsFromContact(zohoContactId: string, tagIds: string[]): Promise<void> {
-    if (!tagIds.length) return;
+  async removeTagsFromContact(zohoContactId: string, tagNames: string[]): Promise<void> {
+    if (!tagNames.length) return;
     const accessToken = await this.getAccessToken();
     const module = this.config.moduleApiName || 'Contacts';
+    const names = tagNames.join(',');
 
     const response = await axios.post(
-      `${this.config.apiUrl}/crm/v8/${module}/${zohoContactId}/actions/remove_tags`,
-      { tags: tagIds.map((id) => ({ id })) },
-      { headers: this.authHeaders(accessToken) },
+      `${this.config.apiUrl}/crm/v2/${module}/${zohoContactId}/actions/remove_tags`,
+      null,
+      {
+        headers: { Authorization: `Zoho-oauthtoken ${accessToken}` },
+        params: { tag_names: names },
+      },
     );
 
-    const ok =
-      response.data?.data?.[0]?.code === 'SUCCESS' ||
-      response.status === 200 ||
-      response.data?.code === 'SUCCESS';
-    if (!ok && response.data?.data?.[0]?.status === 'error') {
+    const row = response.data?.data?.[0];
+    if (row?.code && row.code !== 'SUCCESS' && row.status === 'error') {
       throw new Error(`Zoho remove_tags failed: ${JSON.stringify(response.data)}`);
     }
+  }
+
+  /** Parse Zoho error payload for duplicate / invalid id recovery. */
+  static extractRecordIdFromError(err: any): string | null {
+    const data = err?.response?.data?.data?.[0] || err?.response?.data;
+    const id = data?.details?.id;
+    if (id) return String(id);
+    // Fallback: parse from Error message JSON
+    const m = String(err?.message || '').match(/"id"\s*:\s*"(\d+)"/);
+    return m?.[1] || null;
+  }
+
+  static isDuplicateDataError(err: any): boolean {
+    const code = err?.response?.data?.data?.[0]?.code || err?.response?.data?.code;
+    if (code === 'DUPLICATE_DATA') return true;
+    return /DUPLICATE_DATA/.test(String(err?.message || ''));
+  }
+
+  static isInvalidIdError(err: any): boolean {
+    const msg = String(err?.response?.data?.data?.[0]?.message || err?.message || '');
+    const code = err?.response?.data?.data?.[0]?.code;
+    if (code === 'INVALID_DATA' && /id given seems to be invalid/i.test(msg)) return true;
+    return /id given seems to be invalid/i.test(String(err?.message || ''));
   }
 
   /** Test helper — clear caches between unit tests. */

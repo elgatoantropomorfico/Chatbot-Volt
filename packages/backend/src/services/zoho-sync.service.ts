@@ -139,19 +139,57 @@ export class ZohoSyncService {
         return { action: 'skipped', mode };
       }
 
-      const { zohoContactId, action } = resolved;
+      let { zohoContactId, action } = resolved;
 
       // Update mapped fields (never blank existing Zoho data with empties)
       const payload = await this.buildPayload(lead, tenantId, mode);
       if (Object.keys(payload).length > 0) {
-        await zoho.updateContact(zohoContactId, payload);
+        try {
+          await zoho.updateContact(zohoContactId, payload);
+        } catch (err: any) {
+          // ID stale en Volt → limpiar y re-resolver por teléfono
+          if (ZohoService.isInvalidIdError(err)) {
+            console.warn(`⚠️ Zoho contact id inválido ${zohoContactId} — re-resolviendo`);
+            await prisma.lead.update({
+              where: { id: lead.id },
+              data: { zohoContactId: null },
+            });
+            lead.zohoContactId = null;
+            const again = await this.resolveOrCreateContact({
+              zoho,
+              lead,
+              tenantId,
+              mode,
+            });
+            if (again.kind === 'review') {
+              await this.markReview(conversation.id, lead.id, again.reason, again.message);
+              return { action: 'skipped', mode };
+            }
+            zohoContactId = again.zohoContactId;
+            action = again.action;
+            if (Object.keys(payload).length > 0) {
+              await zoho.updateContact(zohoContactId, payload);
+            }
+          } else {
+            throw err;
+          }
+        }
       }
 
       // Note create / update
       const noteTitle = buildConversationNoteTitle(conversation.id);
       let noteId = conversation.zohoNoteId;
       if (noteId) {
-        await zoho.updateNote(noteId, { title: noteTitle, content: history || '(sin mensajes)' });
+        try {
+          await zoho.updateNote(noteId, { title: noteTitle, content: history || '(sin mensajes)' });
+        } catch {
+          // Nota vieja inválida → crear otra
+          noteId = await zoho.createNote({
+            zohoContactId,
+            title: noteTitle,
+            content: history || '(sin mensajes)',
+          });
+        }
       } else {
         noteId = await zoho.createNote({
           zohoContactId,
@@ -643,12 +681,28 @@ export class ZohoSyncService {
     if (!payload.First_Name && firstName) payload.First_Name = firstName;
     if (!payload.Mobile && phone) payload.Mobile = phone;
 
-    const zohoContactId = await zoho.createContact(payload);
-    await prisma.lead.update({
-      where: { id: lead.id },
-      data: { zohoContactId },
-    });
-    return { kind: 'ok', zohoContactId, action: 'created' };
+    try {
+      const zohoContactId = await zoho.createContact(payload);
+      await prisma.lead.update({
+        where: { id: lead.id },
+        data: { zohoContactId },
+      });
+      return { kind: 'ok', zohoContactId, action: 'created' };
+    } catch (err: any) {
+      // Email (u otro unique) ya existe → reusar ese Contact
+      if (ZohoService.isDuplicateDataError(err)) {
+        const existingId = ZohoService.extractRecordIdFromError(err);
+        if (existingId) {
+          console.warn(`⚠️ Zoho DUPLICATE_DATA → reusando contact ${existingId}`);
+          await prisma.lead.update({
+            where: { id: lead.id },
+            data: { zohoContactId: existingId },
+          });
+          return { kind: 'ok', zohoContactId: existingId, action: 'updated' };
+        }
+      }
+      throw err;
+    }
   }
 
   private static async applyTags(
@@ -658,13 +712,13 @@ export class ZohoSyncService {
     conversationId: string,
     leadId: string,
   ): Promise<void> {
-    const { parcial, cerrado } = await zoho.resolveChatbotTags();
+    const { parcial, cerrado } = zoho.resolveChatbotTags();
 
     if (mode === 'closed') {
       // Add Cerrado first; only then remove Parcial
-      await zoho.addTagsToContact(zohoContactId, [cerrado.id]);
+      await zoho.addTagsToContact(zohoContactId, [cerrado.name]);
       try {
-        await zoho.removeTagsFromContact(zohoContactId, [parcial.id]);
+        await zoho.removeTagsFromContact(zohoContactId, [parcial.name]);
       } catch (err: any) {
         await this.markReview(
           conversationId,
@@ -676,9 +730,7 @@ export class ZohoSyncService {
       return;
     }
 
-    // Partial: never re-apply Parcial if contact already has Cerrado from another conv.
-    // We cannot cheaply read tags without another API call — skip Parcial if lead
-    // already has any conversation closed-synced.
+    // Partial: never re-apply Parcial if lead already has a closed-synced conversation
     const hasClosedConv = await prisma.conversation.findFirst({
       where: { leadId, zohoSyncKind: 'closed' },
       select: { id: true },
@@ -688,7 +740,7 @@ export class ZohoSyncService {
       return;
     }
 
-    await zoho.addTagsToContact(zohoContactId, [parcial.id]);
+    await zoho.addTagsToContact(zohoContactId, [parcial.name]);
   }
 
   private static async markReview(
