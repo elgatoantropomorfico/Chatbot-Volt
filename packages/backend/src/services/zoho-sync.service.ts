@@ -1,130 +1,518 @@
+import crypto from 'crypto';
 import { prisma } from '../config/database';
 import { ZohoService } from './zoho.service';
 import { LeadProfileService } from './lead-profile.service';
 import { fuzzyMatchPicklist, PicklistOption } from '../utils/fuzzy-match';
+import {
+  buildConversationNoteTitle,
+  normalizePhoneDigits,
+  parseWhatsAppProfileName,
+  ZOHO_NOTE_MAX_CHARS,
+  type ZohoReviewReason,
+} from '../utils/zoho-wa-name';
+
+const LOCK_TTL_MS = 90_000;
+
+export type ZohoSyncMode = 'closed' | 'partial';
 
 export class ZohoSyncService {
   /**
-   * Sync a lead to Zoho CRM (create or update)
-   * Called automatically on first readiness, or manually from panel.
+   * Backward-compatible entry: sync latest conversation as closed if ready,
+   * otherwise as partial when possible.
    */
-  static async syncLeadToZoho(leadId: string, tenantId: string): Promise<{ action: 'created' | 'updated'; zohoContactId: string }> {
+  static async syncLeadToZoho(
+    leadId: string,
+    tenantId: string,
+  ): Promise<{ action: 'created' | 'updated' | 'skipped'; zohoContactId?: string; mode?: ZohoSyncMode }> {
     const lead = await prisma.lead.findUnique({ where: { id: leadId } });
     if (!lead) throw new Error('Lead not found');
 
-    // Load Zoho integration for this tenant
+    const conversation = await prisma.conversation.findFirst({
+      where: { leadId, tenantId },
+      orderBy: { updatedAt: 'desc' },
+    });
+    if (!conversation) {
+      throw new Error('No conversation found for lead');
+    }
+
+    const mode: ZohoSyncMode = LeadProfileService.isReadyForZoho(lead as any)
+      ? 'closed'
+      : 'partial';
+
+    return this.syncConversationToZoho({
+      tenantId,
+      conversationId: conversation.id,
+      mode,
+    });
+  }
+
+  /**
+   * Sync one conversation → Contacts + Note + tags (Parcial/Cerrado).
+   * Tenant-gated by active zoho_crm integration. No historical backfill.
+   */
+  static async syncConversationToZoho(params: {
+    tenantId: string;
+    conversationId: string;
+    mode: ZohoSyncMode;
+  }): Promise<{ action: 'created' | 'updated' | 'skipped'; zohoContactId?: string; mode?: ZohoSyncMode }> {
+    const { tenantId, conversationId, mode } = params;
+
     const integration = await prisma.integration.findFirst({
       where: { tenantId, type: 'zoho_crm', status: 'active' },
     });
-
     if (!integration) {
       throw new Error(`No active Zoho integration for tenant ${tenantId}`);
     }
 
-    const config = JSON.parse(integration.configEncrypted);
-    const zohoService = new ZohoService(config);
+    const conversation = await prisma.conversation.findFirst({
+      where: { id: conversationId, tenantId },
+      include: {
+        lead: true,
+        messages: { orderBy: { createdAt: 'asc' }, take: 500 },
+      },
+    });
+    if (!conversation) throw new Error('Conversation not found');
 
-    // Load dynamic field configs from DB
-    const fieldConfigs = await prisma.zohoFieldConfig.findMany({
-      where: { tenantId, isActive: true },
-      orderBy: { sortOrder: 'asc' },
+    const lead = conversation.lead;
+
+    // Closed contact must not be degraded by a late partial
+    if (mode === 'partial' && conversation.zohoSyncKind === 'closed') {
+      console.log(`⏭️ Skip partial: conversation ${conversationId} already closed in Zoho`);
+      return { action: 'skipped', zohoContactId: lead.zohoContactId || undefined, mode };
+    }
+
+    // Soft lock against concurrent daily/closed races
+    const now = Date.now();
+    if (
+      conversation.zohoSyncLockAt &&
+      now - conversation.zohoSyncLockAt.getTime() < LOCK_TTL_MS
+    ) {
+      await this.markReview(conversation.id, lead.id, 'LOCK_HELD', 'Sync lock held');
+      return { action: 'skipped', mode };
+    }
+    await prisma.conversation.update({
+      where: { id: conversation.id },
+      data: { zohoSyncLockAt: new Date() },
     });
 
-    // Build Zoho payload dynamically from field configs
-    const payload: Record<string, any> = {};
-    console.log(`🔧 Building Zoho payload for lead ${leadId} with ${fieldConfigs.length} field configs`);
-    
-    for (const fc of fieldConfigs) {
-      const zohoField = fc.zohoField;
-      const options = (fc.optionsJson as PicklistOption[]) || [];
-
-      // Fixed value fields
-      if (fc.fixedValue) {
-        if (fc.fixedValue === '__TODAY__') {
-          payload[zohoField] = new Date().toISOString().split('T')[0];
-        } else {
-          payload[zohoField] = fc.fixedValue;
-        }
-        console.log(`  ✓ ${fc.localKey} → ${zohoField} = ${payload[zohoField]} (fixed)`);
-        continue;
-      }
-
-      // Read lead value by localKey
-      const rawValue = (lead as any)[fc.localKey];
-      if (rawValue === undefined || rawValue === null || rawValue === '') {
-        console.log(`  ⊘ ${fc.localKey} → ${zohoField} (empty, skipped)`);
-        continue;
-      }
-
-      // Normalize picklist values using options + aliases
-      if ((fc.fieldType === 'picklist' || fc.fieldType === 'multi_select') && options.length > 0) {
-        const normalized = fuzzyMatchPicklist(rawValue, options) || rawValue;
-        payload[zohoField] = normalized;
-        console.log(`  ✓ ${fc.localKey} → ${zohoField} = "${rawValue}" → "${normalized}" (picklist)`);
-      } else {
-        payload[zohoField] = rawValue;
-        console.log(`  ✓ ${fc.localKey} → ${zohoField} = "${rawValue}"`);
-      }
-    }
-
-    // Fallback: ensure Fecha_de_contacto always present
-    if (!payload['Fecha_de_contacto']) {
-      payload['Fecha_de_contacto'] = new Date().toISOString().split('T')[0];
-      console.log(`  ✓ Fecha_de_contacto = ${payload['Fecha_de_contacto']} (fallback)`);
-    }
-
-    console.log(`📦 Final Zoho payload:`, JSON.stringify(payload, null, 2));
+    const config = JSON.parse(integration.configEncrypted);
+    const zoho = new ZohoService(config);
 
     try {
-      // Search by phone (dedupe)
-      const existingContact = await zohoService.searchContact(lead.phone);
-      let action: 'created' | 'updated';
-      let zohoContactId: string;
+      const history = this.formatHistory(conversation.messages);
+      const historyHash = crypto.createHash('md5').update(history).digest('hex');
 
-      if (existingContact) {
-        // Update existing
-        zohoContactId = existingContact.id;
-        console.log(`🔄 Updating Zoho contact ${zohoContactId} for lead ${leadId}`);
-        await zohoService.updateContact(zohoContactId, payload);
-        action = 'updated';
-      } else {
-        // Create new
-        console.log(`✨ Creating new Zoho contact for lead ${leadId}`);
-        zohoContactId = await zohoService.createContact(payload);
-        action = 'created';
+      if (
+        conversation.zohoNoteId &&
+        conversation.zohoHistoryHash === historyHash &&
+        conversation.zohoSyncKind === (mode === 'closed' ? 'closed' : conversation.zohoSyncKind) &&
+        mode === 'partial' &&
+        conversation.zohoSyncStatus === 'synced'
+      ) {
+        console.log(`⏭️ Skip partial: history unchanged for ${conversationId}`);
+        await this.clearLock(conversation.id);
+        return { action: 'skipped', zohoContactId: lead.zohoContactId || undefined, mode };
       }
 
-      // Update lead with sync status
-      const syncHash = LeadProfileService.calculateSyncHash(lead);
-      await prisma.lead.update({
-        where: { id: leadId },
-        data: {
-          zohoContactId,
-          zohoSyncStatus: 'synced',
-          zohoLastSyncAt: new Date(),
-          zohoLastError: null,
-          zohoSyncHash: syncHash,
-        },
+      if (history.length > ZOHO_NOTE_MAX_CHARS) {
+        await this.markReview(
+          conversation.id,
+          lead.id,
+          'NOTE_TOO_LONG',
+          `Note length ${history.length} > ${ZOHO_NOTE_MAX_CHARS}`,
+        );
+        return { action: 'skipped', mode };
+      }
+
+      // Resolve / create contact
+      const resolved = await this.resolveOrCreateContact({
+        zoho,
+        lead,
+        tenantId,
+        mode,
       });
 
-      console.log(`✅ Lead ${leadId} ${action} in Zoho (${zohoContactId})`);
-      return { action, zohoContactId };
+      if (resolved.kind === 'review') {
+        await this.markReview(conversation.id, lead.id, resolved.reason, resolved.message);
+        return { action: 'skipped', mode };
+      }
+
+      const { zohoContactId, action } = resolved;
+
+      // Update mapped fields (never blank existing Zoho data with empties)
+      const payload = await this.buildPayload(lead, tenantId, mode);
+      if (Object.keys(payload).length > 0) {
+        await zoho.updateContact(zohoContactId, payload);
+      }
+
+      // Note create / update
+      const noteTitle = buildConversationNoteTitle(conversation.id);
+      let noteId = conversation.zohoNoteId;
+      if (noteId) {
+        await zoho.updateNote(noteId, { title: noteTitle, content: history || '(sin mensajes)' });
+      } else {
+        noteId = await zoho.createNote({
+          zohoContactId,
+          title: noteTitle,
+          content: history || '(sin mensajes)',
+        });
+      }
+
+      // Tags
+      await this.applyTags(zoho, zohoContactId, mode, conversation.id, lead.id);
+
+      const syncHash = LeadProfileService.calculateSyncHash(lead);
+      await prisma.$transaction([
+        prisma.conversation.update({
+          where: { id: conversation.id },
+          data: {
+            zohoNoteId: noteId,
+            zohoSyncKind: mode === 'closed' ? 'closed' : 'partial',
+            zohoSyncStatus: 'synced',
+            zohoHistoryHash: historyHash,
+            zohoLastSyncAt: new Date(),
+            zohoLastError: null,
+            zohoReviewReason: null,
+            zohoSyncLockAt: null,
+          },
+        }),
+        prisma.lead.update({
+          where: { id: lead.id },
+          data: {
+            zohoContactId,
+            zohoSyncStatus: 'synced',
+            zohoLastSyncAt: new Date(),
+            zohoLastError: null,
+            zohoSyncHash: syncHash,
+            zohoReviewReason: null,
+          },
+        }),
+      ]);
+
+      console.log(
+        `✅ Zoho ${mode} sync conversation=${conversationId} contact=${zohoContactId} note=${noteId} action=${action}`,
+      );
+      return { action, zohoContactId, mode };
     } catch (err: any) {
       const errorMsg = err.response?.data
         ? JSON.stringify(err.response.data)
         : err.message || 'Unknown error';
+      const reason: ZohoReviewReason | null =
+        err.code === 'TAGS_MISSING' ? 'TAGS_MISSING' : null;
 
-      console.error(`❌ Zoho sync failed for lead ${leadId}:`, errorMsg);
+      console.error(`❌ Zoho sync failed conversation=${conversationId}:`, errorMsg.slice(0, 300));
 
-      await prisma.lead.update({
-        where: { id: leadId },
+      await prisma.conversation.update({
+        where: { id: conversation.id },
         data: {
-          zohoSyncStatus: 'error',
+          zohoSyncStatus: reason ? 'needs_review' : 'error',
           zohoLastError: errorMsg.slice(0, 500),
+          zohoReviewReason: reason,
+          zohoSyncLockAt: null,
+        },
+      });
+      await prisma.lead.update({
+        where: { id: lead.id },
+        data: {
+          zohoSyncStatus: reason ? 'needs_review' : 'error',
+          zohoLastError: errorMsg.slice(0, 500),
+          zohoReviewReason: reason,
         },
       });
 
       throw new Error(`Zoho sync failed: ${errorMsg}`);
     }
+  }
+
+  /**
+   * Daily partial batch for all tenants with active zoho_crm.
+   * Skips conversations already closed-synced. No historical import beyond
+   * conversations that already exist and are pending/partial.
+   */
+  static async runDailyPartialCron(): Promise<{ tenants: number; synced: number; skipped: number; errors: number }> {
+    const integrations = await prisma.integration.findMany({
+      where: { type: 'zoho_crm', status: 'active' },
+      select: { tenantId: true },
+    });
+
+    let synced = 0;
+    let skipped = 0;
+    let errors = 0;
+
+    for (const { tenantId } of integrations) {
+      // Candidates: have customer activity, not closed-synced, modified or never synced
+      const conversations = await prisma.conversation.findMany({
+        where: {
+          tenantId,
+          zohoSyncKind: { not: 'closed' },
+          lastCustomerMessageAt: { not: null },
+          OR: [
+            { zohoSyncStatus: { in: ['pending', 'error', 'needs_review'] } },
+            { zohoSyncKind: 'partial' },
+            { zohoSyncKind: 'none' },
+          ],
+        },
+        orderBy: { updatedAt: 'desc' },
+        take: 200,
+        select: { id: true, leadId: true },
+      });
+
+      for (const conv of conversations) {
+        const lead = await prisma.lead.findUnique({ where: { id: conv.leadId } });
+        if (!lead?.phone) {
+          skipped += 1;
+          continue;
+        }
+        // Partial requires at least phone; create path may still go to needs_review
+        try {
+          const result = await this.syncConversationToZoho({
+            tenantId,
+            conversationId: conv.id,
+            mode: LeadProfileService.isReadyForZoho(lead as any) ? 'closed' : 'partial',
+          });
+          if (result.action === 'skipped') skipped += 1;
+          else synced += 1;
+        } catch {
+          errors += 1;
+        }
+      }
+    }
+
+    return { tenants: integrations.length, synced, skipped, errors };
+  }
+
+  // ── internals ───────────────────────────────────────────────────
+
+  private static formatHistory(
+    messages: Array<{ direction: string; text: string; createdAt: Date }>,
+  ): string {
+    if (!messages.length) return '';
+    return messages
+      .map((m) => {
+        const who = m.direction === 'inbound' ? 'Cliente' : 'Bot';
+        const ts = m.createdAt.toISOString();
+        return `[${ts}] ${who}: ${m.text || ''}`.trimEnd();
+      })
+      .join('\n');
+  }
+
+  private static async buildPayload(
+    lead: Record<string, any>,
+    tenantId: string,
+    mode: ZohoSyncMode,
+  ): Promise<Record<string, any>> {
+    const fieldConfigs = await prisma.zohoFieldConfig.findMany({
+      where: { tenantId, isActive: true },
+      orderBy: { sortOrder: 'asc' },
+    });
+
+    const payload: Record<string, any> = {};
+
+    for (const fc of fieldConfigs) {
+      const zohoField = fc.zohoField;
+      const options = (fc.optionsJson as unknown as PicklistOption[]) || [];
+
+      if (fc.fixedValue) {
+        // Fixed values only on create-ish full sync; still send on closed.
+        // On partial, skip inventing Fuente/Fecha if contact already exists — still OK to send once.
+        if (fc.fixedValue === '__TODAY__') {
+          if (mode === 'closed' || !lead.zohoContactId) {
+            payload[zohoField] = new Date().toISOString().split('T')[0];
+          }
+        } else if (mode === 'closed' || !lead.zohoContactId) {
+          payload[zohoField] = fc.fixedValue;
+        }
+        continue;
+      }
+
+      let rawValue = lead[fc.localKey];
+
+      // Enrich names from WA profile when missing (create path)
+      if ((fc.localKey === 'firstName' || fc.localKey === 'lastName') && !rawValue) {
+        const parsed = parseWhatsAppProfileName(lead.whatsappProfileName);
+        if (parsed) {
+          if (fc.localKey === 'firstName' && parsed.firstName) rawValue = parsed.firstName;
+          if (fc.localKey === 'lastName' && parsed.lastName) rawValue = parsed.lastName;
+        }
+      }
+
+      if (rawValue === undefined || rawValue === null || rawValue === '') continue;
+
+      if ((fc.fieldType === 'picklist' || fc.fieldType === 'multi_select') && options.length > 0) {
+        payload[zohoField] = fuzzyMatchPicklist(String(rawValue), options) || rawValue;
+      } else {
+        payload[zohoField] = rawValue;
+      }
+    }
+
+    // Partial: never invent Last_Name; ensure Mobile present when we have phone
+    if (mode === 'partial' && lead.phone && !payload.Mobile) {
+      payload.Mobile = lead.phone;
+    }
+
+    return payload;
+  }
+
+  private static async resolveOrCreateContact(params: {
+    zoho: ZohoService;
+    lead: any;
+    tenantId: string;
+    mode: ZohoSyncMode;
+  }): Promise<
+    | { kind: 'ok'; zohoContactId: string; action: 'created' | 'updated' }
+    | { kind: 'review'; reason: ZohoReviewReason; message: string }
+  > {
+    const { zoho, lead, mode } = params;
+
+    if (lead.zohoContactId) {
+      return { kind: 'ok', zohoContactId: lead.zohoContactId, action: 'updated' };
+    }
+
+    const phone = lead.phone;
+    if (!phone) {
+      return { kind: 'review', reason: 'MISSING_LAST_NAME', message: 'No phone on lead' };
+    }
+
+    let hits = await zoho.searchContacts(phone);
+    // Also try digits-normalized variants if none
+    if (hits.length === 0) {
+      const digits = normalizePhoneDigits(phone);
+      if (digits && digits !== phone) {
+        hits = await zoho.searchContacts(digits);
+      }
+    }
+
+    if (hits.length > 1) {
+      return {
+        kind: 'review',
+        reason: 'MULTI_MATCH',
+        message: `Multiple Zoho contacts for phone (${hits.length})`,
+      };
+    }
+
+    if (hits.length === 1) {
+      await prisma.lead.update({
+        where: { id: lead.id },
+        data: { zohoContactId: hits[0].id },
+      });
+      return { kind: 'ok', zohoContactId: hits[0].id, action: 'updated' };
+    }
+
+    // No contact — need Last_Name to create
+    let lastName = lead.lastName as string | null | undefined;
+    let firstName = lead.firstName as string | null | undefined;
+    if (!lastName || !firstName) {
+      const parsed = parseWhatsAppProfileName(lead.whatsappProfileName);
+      if (parsed) {
+        firstName = firstName || parsed.firstName;
+        lastName = lastName || parsed.lastName;
+      }
+    }
+
+    if (!lastName) {
+      return {
+        kind: 'review',
+        reason: 'MISSING_LAST_NAME',
+        message: 'Cannot create Contact without Last_Name (WA profile has no surname)',
+      };
+    }
+
+    // Closed requires full readiness; partial can create with WA-derived name + phone
+    if (mode === 'closed' && !LeadProfileService.isReadyForZoho({ ...lead, firstName, lastName })) {
+      return {
+        kind: 'review',
+        reason: 'MISSING_LAST_NAME',
+        message: 'Closed sync requires phone+name+email+offer',
+      };
+    }
+
+    const payload = await this.buildPayload(
+      { ...lead, firstName, lastName },
+      params.tenantId,
+      mode,
+    );
+    if (!payload.Last_Name) payload.Last_Name = lastName;
+    if (!payload.First_Name && firstName) payload.First_Name = firstName;
+    if (!payload.Mobile && phone) payload.Mobile = phone;
+
+    const zohoContactId = await zoho.createContact(payload);
+    await prisma.lead.update({
+      where: { id: lead.id },
+      data: { zohoContactId },
+    });
+    return { kind: 'ok', zohoContactId, action: 'created' };
+  }
+
+  private static async applyTags(
+    zoho: ZohoService,
+    zohoContactId: string,
+    mode: ZohoSyncMode,
+    conversationId: string,
+    leadId: string,
+  ): Promise<void> {
+    const { parcial, cerrado } = await zoho.resolveChatbotTags();
+
+    if (mode === 'closed') {
+      // Add Cerrado first; only then remove Parcial
+      await zoho.addTagsToContact(zohoContactId, [cerrado.id]);
+      try {
+        await zoho.removeTagsFromContact(zohoContactId, [parcial.id]);
+      } catch (err: any) {
+        await this.markReview(
+          conversationId,
+          leadId,
+          'TAG_RECONCILE',
+          `Cerrado applied; failed removing Parcial: ${err.message}`,
+        );
+      }
+      return;
+    }
+
+    // Partial: never re-apply Parcial if contact already has Cerrado from another conv.
+    // We cannot cheaply read tags without another API call — skip Parcial if lead
+    // already has any conversation closed-synced.
+    const hasClosedConv = await prisma.conversation.findFirst({
+      where: { leadId, zohoSyncKind: 'closed' },
+      select: { id: true },
+    });
+    if (hasClosedConv) {
+      console.log(`⏭️ Skip Parcial tag: lead ${leadId} already has closed conversation`);
+      return;
+    }
+
+    await zoho.addTagsToContact(zohoContactId, [parcial.id]);
+  }
+
+  private static async markReview(
+    conversationId: string,
+    leadId: string,
+    reason: ZohoReviewReason,
+    message: string,
+  ) {
+    console.warn(`⚠️ Zoho needs_review conv=${conversationId} reason=${reason}`);
+    await prisma.conversation.update({
+      where: { id: conversationId },
+      data: {
+        zohoSyncStatus: 'needs_review',
+        zohoReviewReason: reason,
+        zohoLastError: message.slice(0, 500),
+        zohoSyncLockAt: null,
+      },
+    });
+    await prisma.lead.update({
+      where: { id: leadId },
+      data: {
+        zohoSyncStatus: 'needs_review',
+        zohoReviewReason: reason,
+        zohoLastError: message.slice(0, 500),
+      },
+    });
+  }
+
+  private static async clearLock(conversationId: string) {
+    await prisma.conversation.update({
+      where: { id: conversationId },
+      data: { zohoSyncLockAt: null },
+    });
   }
 }

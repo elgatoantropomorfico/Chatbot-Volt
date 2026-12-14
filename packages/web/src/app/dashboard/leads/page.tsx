@@ -567,15 +567,22 @@ export default function LeadsPage() {
                   <span>Sync</span>
                   <span style={{
                     color: selectedLead.zohoSyncStatus === 'synced' ? 'var(--color-success)'
-                      : selectedLead.zohoSyncStatus === 'error' ? 'var(--color-danger)'
+                      : selectedLead.zohoSyncStatus === 'error' || selectedLead.zohoSyncStatus === 'needs_review'
+                        ? 'var(--color-danger)'
                       : 'var(--color-warning)',
                     fontWeight: 600, fontSize: '12px',
                   }}>
                     {selectedLead.zohoSyncStatus === 'synced' ? '✓ Sincronizado'
                       : selectedLead.zohoSyncStatus === 'error' ? '✗ Error'
+                      : selectedLead.zohoSyncStatus === 'needs_review' ? '⚠ Revisión'
                       : '⏳ Pendiente'}
                   </span>
                 </div>
+                {selectedLead.zohoReviewReason && (
+                  <div style={{ fontSize: '11px', color: 'var(--color-warning)', marginTop: 4 }}>
+                    Motivo: {selectedLead.zohoReviewReason}
+                  </div>
+                )}
                 {selectedLead.zohoLastError && (
                   <div style={{ fontSize: '11px', color: 'var(--color-danger)', marginTop: 4, wordBreak: 'break-all' }}>
                     {selectedLead.zohoLastError}

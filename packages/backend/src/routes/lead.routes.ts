@@ -239,7 +239,11 @@ export async function leadRoutes(app: FastifyInstance) {
 
     try {
       const result = await ZohoSyncService.syncLeadToZoho(lead.id, lead.tenantId);
-      return reply.send({ message: `Lead ${result.action} in Zoho`, zohoContactId: result.zohoContactId });
+      return reply.send({
+        message: `Lead ${result.action} in Zoho`,
+        zohoContactId: result.zohoContactId,
+        mode: result.mode,
+      });
     } catch (err: any) {
       return reply.status(500).send({ error: err.message });
     }

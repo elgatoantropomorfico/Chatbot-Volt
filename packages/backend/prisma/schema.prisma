@@ -83,6 +83,21 @@ enum ZohoSyncStatus {
   pending
   synced
   error
+  needs_review
+}
+
+/// Sync Zoho a nivel conversación (nota + tags Parcial/Cerrado)
+enum ZohoConversationSyncKind {
+  none
+  partial
+  closed
+}
+
+enum ZohoConversationSyncStatus {
+  pending
+  synced
+  error
+  needs_review
 }
 
 enum PilotSyncStatus {
@@ -235,6 +250,8 @@ model Lead {
   zohoLastSyncAt      DateTime?       @map("zoho_last_sync_at")
   zohoLastError       String?         @map("zoho_last_error")
   zohoSyncHash        String?         @map("zoho_sync_hash")
+  /// MISSING_LAST_NAME | MULTI_MATCH | TAG_RECONCILE | NOTE_TOO_LONG | ...
+  zohoReviewReason    String?         @map("zoho_review_reason")
 
   pilotContactId      String?         @map("pilot_contact_id")
   pilotSyncStatus     PilotSyncStatus @default(pending) @map("pilot_sync_status")
@@ -295,6 +312,17 @@ model Conversation {
   unreadCount           Int                @default(0) @map("unread_count")
   // Reset de contexto del bot: la IA ignora mensajes anteriores, el historial se conserva
   contextResetAt        DateTime?          @map("context_reset_at")
+
+  // Zoho CRM (IUDI): nota + tags por conversación
+  zohoNoteId            String?            @map("zoho_note_id")
+  zohoSyncKind          ZohoConversationSyncKind   @default(none) @map("zoho_sync_kind")
+  zohoSyncStatus        ZohoConversationSyncStatus @default(pending) @map("zoho_sync_status")
+  zohoHistoryHash       String?            @map("zoho_history_hash")
+  zohoLastSyncAt        DateTime?          @map("zoho_last_sync_at")
+  zohoLastError         String?            @map("zoho_last_error")
+  zohoReviewReason      String?            @map("zoho_review_reason")
+  zohoSyncLockAt        DateTime?          @map("zoho_sync_lock_at")
+
   createdAt             DateTime           @default(now()) @map("created_at")
   updatedAt             DateTime           @updatedAt @map("updated_at")
 
@@ -306,6 +334,7 @@ model Conversation {
 
   @@index([tenantId, needsAttention])
   @@index([tenantId, status, needsAttention])
+  @@index([tenantId, zohoSyncKind, zohoSyncStatus])
   @@map("conversations")
 }
 

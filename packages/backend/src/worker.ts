@@ -125,12 +125,22 @@ async function processMessage(job: Job<IncomingMessage>) {
 
       const enrichedLead = await LeadProfileService.mergeExtractedData(lead.id, extracted);
 
-      // Auto-sync to Zoho on first readiness (only for Zoho tenants)
+      // Auto-sync to Zoho when capture is complete (closed) — Notes + Chatbot_Cerrado
       if (zohoIntegration) {
         const isReady = LeadProfileService.isReadyForZoho(enrichedLead as any);
-        if (isReady && (!(enrichedLead as any).zohoContactId || (enrichedLead as any).zohoSyncStatus === 'pending')) {
-          console.log(`🚀 Lead ${lead.id} ready for Zoho — auto-syncing`);
-          await ZohoSyncService.syncLeadToZoho(enrichedLead.id, tenant.id);
+        const convZoho = await prisma.conversation.findUnique({
+          where: { id: conversation.id },
+          select: { zohoSyncKind: true, zohoSyncStatus: true },
+        });
+        const alreadyClosed =
+          convZoho?.zohoSyncKind === 'closed' && convZoho?.zohoSyncStatus === 'synced';
+        if (isReady && !alreadyClosed) {
+          console.log(`🚀 Conversation ${conversation.id} ready for Zoho closed sync`);
+          await ZohoSyncService.syncConversationToZoho({
+            tenantId: tenant.id,
+            conversationId: conversation.id,
+            mode: 'closed',
+          });
         }
       }
 
@@ -680,6 +690,34 @@ setInterval(() => {
       console.log('🌐 Web sync cron finished:', JSON.stringify(results));
     } catch (err: any) {
       console.warn('⚠️ Web sync cron tick:', err.message || err);
+    }
+  })();
+}, 5 * 60_000);
+
+// Zoho IUDI parcial diario: 1×/día ~07:00 America/Argentina/Cordoba
+let lastZohoPartialDayKey = '';
+setInterval(() => {
+  void (async () => {
+    try {
+      const now = new Date();
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Argentina/Cordoba',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        hour12: false,
+      }).formatToParts(now);
+      const get = (type: string) => parts.find((p) => p.type === type)?.value || '';
+      const dayKey = `${get('year')}-${get('month')}-${get('day')}`;
+      const hour = parseInt(get('hour'), 10);
+      if (hour < 7 || lastZohoPartialDayKey === dayKey) return;
+      lastZohoPartialDayKey = dayKey;
+      const { ZohoSyncService } = await import('./services/zoho-sync.service');
+      const results = await ZohoSyncService.runDailyPartialCron();
+      console.log('📒 Zoho partial cron finished:', JSON.stringify(results));
+    } catch (err: any) {
+      console.warn('⚠️ Zoho partial cron tick:', err.message || err);
     }
   })();
 }, 5 * 60_000);
