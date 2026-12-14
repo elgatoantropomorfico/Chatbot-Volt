@@ -1,7 +1,7 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { prisma } from '../config/database';
 import { requireRole } from '../middleware/roles';
-import { ZohoSyncService } from '../services/zoho-sync.service';
+import { ZohoSyncService, ZOHO_AUTO_SYNC_CUTOFF } from '../services/zoho-sync.service';
 
 function assertTenantAccess(user: { role: string; tenantId?: string | null }, tenantId: string) {
   if (user.role === 'superadmin') return true;
@@ -40,6 +40,9 @@ export async function zohoSyncRoutes(app: FastifyInstance) {
         cronToday,
         cordobaDay: ZohoSyncService.cordobaDayKey(),
         scheduleHint: '1×/día después de las 07:00 America/Argentina/Cordoba',
+        autoSyncCutoff: ZOHO_AUTO_SYNC_CUTOFF.toISOString(),
+        autoSyncCutoffNote:
+          'Batch automático solo si lastCustomerMessageAt >= corte. Anteriores: botones Zoho en Leads.',
       },
     });
   });

@@ -13,6 +13,13 @@ import {
 
 const LOCK_TTL_MS = 90_000;
 
+/**
+ * Corte para batch automático (cron / "Correr parcial ahora").
+ * Solo conversaciones con actividad del cliente en o después de esta fecha (Córdoba 2026-12-14 00:00).
+ * Los casos anteriores se cargan solo a mano desde Leads (Zoho · Parcial / Cerrado).
+ */
+export const ZOHO_AUTO_SYNC_CUTOFF = new Date('2026-12-14T03:00:00.000Z'); // 00:00 ART
+
 export type ZohoSyncMode = 'closed' | 'partial';
 
 export class ZohoSyncService {
@@ -342,11 +349,12 @@ export class ZohoSyncService {
     let needsReview = 0;
 
     try {
+      // Solo actividad post-corte: backlog viejo queda para carga manual en panel
       const conversations = await prisma.conversation.findMany({
         where: {
           tenantId,
           zohoSyncKind: { not: 'closed' },
-          lastCustomerMessageAt: { not: null },
+          lastCustomerMessageAt: { gte: ZOHO_AUTO_SYNC_CUTOFF },
           OR: [
             { zohoSyncStatus: { in: ['pending', 'error', 'needs_review'] } },
             { zohoSyncKind: 'partial' },
@@ -455,8 +463,8 @@ export class ZohoSyncService {
 
       const summary =
         candidates === 0
-          ? 'Sin candidatos (ninguna conversación parcial pendiente con actividad).'
-          : `Candidatos ${candidates} · sync ${synced} · skip ${skipped} · review ${needsReview} · error ${errors}`;
+          ? `Sin candidatos post-corte (${ZOHO_AUTO_SYNC_CUTOFF.toISOString()}). El backlog anterior se carga a mano desde Leads.`
+          : `Candidatos ${candidates} · sync ${synced} · skip ${skipped} · review ${needsReview} · error ${errors} · corte ${ZOHO_AUTO_SYNC_CUTOFF.toISOString().slice(0, 10)}`;
 
       await prisma.zohoSyncRun.update({
         where: { id: run.id },

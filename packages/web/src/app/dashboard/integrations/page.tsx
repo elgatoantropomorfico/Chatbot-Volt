@@ -106,7 +106,13 @@ export default function IntegrationsPage() {
   const [editType, setEditType] = useState<string>('woocommerce');
   const [saveMsg, setSaveMsg] = useState('');
   const [zohoRuns, setZohoRuns] = useState<any[]>([]);
-  const [zohoMeta, setZohoMeta] = useState<{ cronToday?: boolean; cordobaDay?: string; scheduleHint?: string } | null>(null);
+  const [zohoMeta, setZohoMeta] = useState<{
+    cronToday?: boolean;
+    cordobaDay?: string;
+    scheduleHint?: string;
+    autoSyncCutoff?: string;
+    autoSyncCutoffNote?: string;
+  } | null>(null);
   const [zohoLogsLoading, setZohoLogsLoading] = useState(false);
   const [zohoLogsMsg, setZohoLogsMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [zohoRunning, setZohoRunning] = useState(false);
@@ -949,14 +955,26 @@ export default function IntegrationsPage() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
             <div>
               <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Logs Zoho</h2>
-              <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--color-text-muted)', maxWidth: 520 }}>
-                Historial de pasadas del batch parcial. Cron: 1×/día tras las 07:00 (Córdoba). Los casos viejos los cargás a mano desde Leads; lo nuevo entra por este cron.
+              <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--color-text-muted)', maxWidth: 560 }}>
+                Historial del batch parcial. Cron: 1×/día tras las 07:00 (Córdoba). Solo actividad del cliente
+                desde el corte; el backlog anterior se carga a mano desde Leads (Zoho · Parcial / Cerrado).
               </p>
               {zohoMeta && (
                 <p style={{ margin: '8px 0 0', fontSize: 12, color: '#f59e0b' }}>
                   Día Córdoba: <strong>{zohoMeta.cordobaDay}</strong>
                   {' · '}
                   Cron hoy: <strong>{zohoMeta.cronToday ? 'ya corrió' : 'pendiente'}</strong>
+                  {zohoMeta.autoSyncCutoff && (
+                    <>
+                      {' · '}
+                      Corte auto:{' '}
+                      <strong>
+                        {new Date(zohoMeta.autoSyncCutoff).toLocaleString('es-AR', {
+                          timeZone: 'America/Argentina/Cordoba',
+                        })}
+                      </strong>
+                    </>
+                  )}
                 </p>
               )}
             </div>
