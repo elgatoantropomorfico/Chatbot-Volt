@@ -143,20 +143,22 @@ function EnergyNav() {
             <Link href="#soluciones" onClick={() => setOpen(false)}>
               Soluciones
             </Link>
-            <Link href="/productos" onClick={() => setOpen(false)}>
+            <p className="ie-sidebar-label" style={{ marginTop: 8 }}>
               Productos
-            </Link>
+            </p>
             {PRODUCT_LINKS.map((p) => (
-              <Link
-                key={p.href}
-                href={p.href}
+              <a
+                key={p.productUrl}
+                href={p.productUrl}
                 className="ie-sidebar-sub"
+                target="_blank"
+                rel="noopener noreferrer"
                 onClick={() => setOpen(false)}
               >
                 {p.label}
-              </Link>
+              </a>
             ))}
-            {NAV_LINKS.filter((l) => l.href !== '/' && l.href !== '/productos').map((l) => (
+            {NAV_LINKS.filter((l) => l.href !== '/').map((l) => (
               <Link key={l.href} href={l.href} onClick={() => setOpen(false)}>
                 {l.label}
               </Link>
@@ -443,9 +445,9 @@ function EnergyFooter() {
       <div className="col">
         <strong>Productos</strong>
         {PRODUCT_LINKS.map((p) => (
-          <Link key={p.href} href={p.href}>
+          <a key={p.productUrl} href={p.productUrl} target="_blank" rel="noopener noreferrer">
             {p.label}
-          </Link>
+          </a>
         ))}
       </div>
       <div className="col">

@@ -5,7 +5,6 @@ export const DEMO_MAILTO =
 
 export const NAV_LINKS = [
   { label: 'Inicio', href: '/' },
-  { label: 'Productos', href: '/productos' },
   { label: 'Sectores', href: '/sectores' },
   { label: 'Casos de uso', href: '/casos-de-uso' },
   { label: 'Contacto', href: '/contacto' },

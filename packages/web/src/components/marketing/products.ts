@@ -393,9 +393,9 @@ export const PRODUCTS: ProductDef[] = [
   },
 ];
 
+/** Links del nav: van directo a la landing de cada producto. */
 export const PRODUCT_LINKS = PRODUCTS.map((p) => ({
   label: p.label,
-  href: p.href,
   short: p.short,
   productUrl: p.productUrl,
 }));
