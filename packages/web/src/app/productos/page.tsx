@@ -1,71 +1,92 @@
 'use client';
 
-import type { CSSProperties } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, ExternalLink } from 'lucide-react';
-import { MarketingShell } from '@/components/marketing/MarketingShell';
+import { ProductBrandChrome } from '@/components/marketing/ProductBrandChrome';
 import { PRODUCTS } from '@/components/marketing/products';
-import '@/styles/intelligent-energy.css';
+import '@/styles/product-brands.css';
+
+const SWATCH: Record<
+  string,
+  { bg: string; fg: string; accent: string }
+> = {
+  recreator: {
+    bg: 'linear-gradient(145deg,#1a0b2e,#0a0612)',
+    fg: '#faf5ff',
+    accent: '#c084fc',
+  },
+  cards: {
+    bg: 'linear-gradient(145deg,#f3f0ff,#ffffff)',
+    fg: '#111118',
+    accent: '#8b5cf6',
+  },
+  'veteria-pro': {
+    bg: 'linear-gradient(145deg,#ebe6ff,#f8f6ff)',
+    fg: '#16141f',
+    accent: '#6d5efc',
+  },
+  presupuestos: {
+    bg: 'linear-gradient(145deg,#12151c,#0b0d12)',
+    fg: '#eef0f6',
+    accent: '#c4b5fd',
+  },
+  menu: {
+    bg: 'linear-gradient(145deg,#f5f5f5,#ffffff)',
+    fg: '#0a0a0a',
+    accent: '#0a0a0a',
+  },
+  voltaiagents: {
+    bg: 'linear-gradient(145deg,#1a1030,#09070f)',
+    fg: '#f5f3ff',
+    accent: '#a78bfa',
+  },
+  neuralfit: {
+    bg: 'linear-gradient(145deg,#111,#000)',
+    fg: '#fff',
+    accent: '#b8ff3d',
+  },
+};
 
 export default function ProductosIndexPage() {
   return (
-    <MarketingShell>
-      <section className="ie-page-hero">
-        <div className="ie-page-hero-frame" style={{ gridTemplateColumns: '1fr' }}>
-          <div className="ie-page-hero-copy" style={{ maxWidth: 720 }}>
-            <div className="ie-kicker">Productos Volt</div>
-            <h1
-              className="ie-hero-title"
-              style={{ fontSize: 'clamp(28px, 3.6vw, 42px)', fontWeight: 600, textAlign: 'left' }}
-            >
-              Un ecosistema. Cada producto con su identidad.
-            </h1>
-            <p className="ie-hero-sub" style={{ marginLeft: 0, textAlign: 'left' }}>
-              De agentes IA a clínicas, gimnasios, menús digitales y tarjetas NFC. Entrá a cada
-              producto o abrí la app en vivo.
-            </p>
+    <div className="vp-root vp-index">
+      <ProductBrandChrome
+        brand="Ecosistema Volt"
+        productUrl="https://voltaiagents.com"
+        ctaLabel="Plataforma"
+        tone="dark"
+      />
+      <div className="vp-wrap">
+        <section className="vp-index-hero">
+          <div className="vp-kicker" style={{ color: '#a78bfa' }}>
+            Productos
           </div>
-        </div>
-      </section>
-
-      <div className="ie-content ie-content--solution">
-        <div className="ie-product-grid">
-          {PRODUCTS.map((p) => (
-            <article
-              key={p.id}
-              className={`ie-product-card${
-                p.id === 'menu' || p.id === 'neuralfit' || p.id === 'presupuestos'
-                  ? ' ie-product-card--ink'
-                  : ''
-              }`}
-              style={
-                {
-                  '--ie-product-accent': p.accent,
-                  '--ie-product-accent-soft': p.accentSoft,
-                } as CSSProperties
-              }
-            >
-              <div className="ie-section-label">{p.badge}</div>
-              <h2>{p.label}</h2>
-              <p>{p.short}</p>
-              <p className="ie-product-card-copy">{p.heroSubtitle}</p>
-              <div className="ie-product-card-actions">
-                <Link href={p.href} className="ie-btn ie-btn-ghost">
-                  Ver página <ArrowUpRight size={14} />
-                </Link>
-                <a
-                  href={p.productUrl}
-                  className="ie-btn ie-btn-primary ie-product-cta"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Abrir producto <ExternalLink size={14} />
-                </a>
-              </div>
-            </article>
-          ))}
+          <h1>Cada producto con su marca. Cada marca con su mundo.</h1>
+          <p>
+            Mini-landings alineadas a las apps reales — no una plantilla genérica. Entrá a la
+            página o abrí el producto en vivo.
+          </p>
+        </section>
+        <div className="vp-index-grid">
+          {PRODUCTS.map((p) => {
+            const s = SWATCH[p.id] ?? SWATCH.voltaiagents;
+            return (
+              <Link
+                key={p.id}
+                href={p.href}
+                className="vp-index-card"
+                style={{ background: s.bg, color: s.fg }}
+              >
+                <span style={{ color: s.accent, fontWeight: 700, fontSize: 11, letterSpacing: '0.14em', textTransform: 'uppercase' }}>
+                  {p.badge}
+                </span>
+                <strong>{p.label}</strong>
+                <span>{p.short}</span>
+                <em style={{ color: s.accent }}>Ver página →</em>
+              </Link>
+            );
+          })}
         </div>
       </div>
-    </MarketingShell>
+    </div>
   );
 }
