@@ -10,6 +10,8 @@ import {
   PLATFORM_LOGIN,
   SOLUTION_LINKS,
 } from './marketing/constants';
+import { PRODUCT_LINKS } from './marketing/products';
+import { ProductsNavDropdown } from './marketing/ProductsNavDropdown';
 import { VoltMagneticButton } from './energy/VoltMagneticButton';
 import { VoltSmoothScroll } from './energy/VoltSmoothScroll';
 import { VoltSlotWord } from './energy/VoltSlotWord';
@@ -106,6 +108,7 @@ function EnergyNav() {
           </Link>
           <div className="ie-nav-links">
             <Link href="#soluciones">Soluciones</Link>
+            <ProductsNavDropdown />
             <Link href="/sectores">Sectores</Link>
             <Link href="/casos-de-uso">Casos</Link>
             <Link href="/contacto">Contacto</Link>
@@ -140,7 +143,20 @@ function EnergyNav() {
             <Link href="#soluciones" onClick={() => setOpen(false)}>
               Soluciones
             </Link>
-            {NAV_LINKS.filter((l) => l.href !== '/').map((l) => (
+            <Link href="/productos" onClick={() => setOpen(false)}>
+              Productos
+            </Link>
+            {PRODUCT_LINKS.map((p) => (
+              <Link
+                key={p.href}
+                href={p.href}
+                className="ie-sidebar-sub"
+                onClick={() => setOpen(false)}
+              >
+                {p.label}
+              </Link>
+            ))}
+            {NAV_LINKS.filter((l) => l.href !== '/' && l.href !== '/productos').map((l) => (
               <Link key={l.href} href={l.href} onClick={() => setOpen(false)}>
                 {l.label}
               </Link>
@@ -421,6 +437,14 @@ function EnergyFooter() {
         {NAV_LINKS.map((l) => (
           <Link key={l.href} href={l.href}>
             {l.label}
+          </Link>
+        ))}
+      </div>
+      <div className="col">
+        <strong>Productos</strong>
+        {PRODUCT_LINKS.map((p) => (
+          <Link key={p.href} href={p.href}>
+            {p.label}
           </Link>
         ))}
       </div>

@@ -10,6 +10,8 @@ import {
   PLATFORM_LOGIN,
   SOLUTION_LINKS,
 } from './constants';
+import { PRODUCT_LINKS } from './products';
+import { ProductsNavDropdown } from './ProductsNavDropdown';
 import '@/styles/intelligent-energy.css';
 
 function ScrollToTopOnNav() {
@@ -44,7 +46,6 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Misma pastilla chica que en home — sin dropdown que la agrande. */
 function MarketingNavbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -65,6 +66,7 @@ function MarketingNavbar() {
           </Link>
           <div className="ie-nav-links">
             <Link href="/#soluciones">Soluciones</Link>
+            <ProductsNavDropdown />
             <Link href="/sectores">Sectores</Link>
             <Link href="/casos-de-uso">Casos</Link>
             <Link href="/contacto">Contacto</Link>
@@ -99,7 +101,20 @@ function MarketingNavbar() {
             <Link href="/#soluciones" onClick={() => setMobileOpen(false)}>
               Soluciones
             </Link>
-            {NAV_LINKS.filter((l) => l.href !== '/').map((l) => (
+            <Link href="/productos" onClick={() => setMobileOpen(false)}>
+              Productos
+            </Link>
+            {PRODUCT_LINKS.map((p) => (
+              <Link
+                key={p.href}
+                href={p.href}
+                className="ie-sidebar-sub"
+                onClick={() => setMobileOpen(false)}
+              >
+                {p.label}
+              </Link>
+            ))}
+            {NAV_LINKS.filter((l) => l.href !== '/' && l.href !== '/productos').map((l) => (
               <Link key={l.href} href={l.href} onClick={() => setMobileOpen(false)}>
                 {l.label}
               </Link>
@@ -136,6 +151,15 @@ function MarketingFooter() {
         {SOLUTION_LINKS.map((s) => (
           <Link key={s.href} href={s.href}>
             {s.label}
+          </Link>
+        ))}
+      </div>
+      <div className="col">
+        <strong>Productos</strong>
+        <Link href="/productos">Todos</Link>
+        {PRODUCT_LINKS.map((p) => (
+          <Link key={p.href} href={p.href}>
+            {p.label}
           </Link>
         ))}
       </div>
