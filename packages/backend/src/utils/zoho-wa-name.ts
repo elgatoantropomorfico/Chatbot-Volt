@@ -1,6 +1,13 @@
+/** Zoho Contacts exige Last_Name al crear. Placeholder operativo cuando no hay apellido real. */
+export const ZOHO_FALLBACK_LAST_NAME = 'SIN APELLIDO';
+
+export function isZohoFallbackLastName(value: string | null | undefined): boolean {
+  return (value || '').trim().toUpperCase() === ZOHO_FALLBACK_LAST_NAME;
+}
+
 /**
  * Parse WhatsApp API profile name into first/last for Zoho Contacts.
- * Zoho requires Last_Name on create — a single-token profile is NOT enough.
+ * Un solo token deja lastName en null; el alta parcial usa ZOHO_FALLBACK_LAST_NAME.
  */
 export function parseWhatsAppProfileName(
   profileName: string | null | undefined,
@@ -19,6 +26,13 @@ export function parseWhatsAppProfileName(
     firstName: parts[0],
     lastName: parts.slice(1).join(' '),
   };
+}
+
+/** Apellido real, o SIN APELLIDO para poder crear el Contact en Zoho. */
+export function resolveZohoLastName(lastName: string | null | undefined): string {
+  const trimmed = (lastName || '').trim();
+  if (!trimmed || isZohoFallbackLastName(trimmed)) return ZOHO_FALLBACK_LAST_NAME;
+  return trimmed;
 }
 
 /** Digits-only compare key for Mobile dedupe (AR-friendly). */

@@ -2,6 +2,7 @@ import { prisma } from '../config/database';
 import { ExtractedLeadData } from './lead-extraction.service';
 import { fuzzyMatchPicklist, PicklistOption } from '../utils/fuzzy-match';
 import { LeadRequestService } from './lead-request.service';
+import { isZohoFallbackLastName } from '../utils/zoho-wa-name';
 import crypto from 'crypto';
 
 // Standard lead columns that map directly to DB fields (not customData)
@@ -480,10 +481,12 @@ export class LeadProfileService {
     email?: string | null;
     offerInterest?: string | null;
   }): boolean {
+    const lastName = (lead.lastName || '').trim();
     return !!(
       lead.phone &&
       lead.firstName &&
-      lead.lastName &&
+      lastName &&
+      !isZohoFallbackLastName(lastName) &&
       lead.email &&
       lead.offerInterest
     );

@@ -5,8 +5,11 @@ import { LeadProfileService } from './lead-profile.service';
 import { fuzzyMatchPicklist, PicklistOption } from '../utils/fuzzy-match';
 import {
   buildConversationNoteTitle,
+  isZohoFallbackLastName,
   normalizePhoneDigits,
   parseWhatsAppProfileName,
+  resolveZohoLastName,
+  ZOHO_FALLBACK_LAST_NAME,
   ZOHO_NOTE_MAX_CHARS,
   type ZohoReviewReason,
 } from '../utils/zoho-wa-name';
@@ -382,9 +385,11 @@ export class ZohoSyncService {
           continue;
         }
 
-        const mode: ZohoSyncMode = LeadProfileService.isReadyForZoho(lead as any)
-          ? 'closed'
-          : 'partial';
+        const mode: ZohoSyncMode =
+          LeadProfileService.isReadyForZoho(lead as any) &&
+          !isZohoFallbackLastName(lead.lastName)
+            ? 'closed'
+            : 'partial';
 
         try {
           const result = await this.syncConversationToZoho({
@@ -590,6 +595,16 @@ export class ZohoSyncService {
         }
       }
 
+      // Alta parcial sin apellido: Zoho igual exige Last_Name
+      if (
+        fc.localKey === 'lastName' &&
+        mode === 'partial' &&
+        !lead.zohoContactId &&
+        (!rawValue || isZohoFallbackLastName(String(rawValue)))
+      ) {
+        rawValue = ZOHO_FALLBACK_LAST_NAME;
+      }
+
       if (rawValue === undefined || rawValue === null || rawValue === '') continue;
 
       if ((fc.fieldType === 'picklist' || fc.fieldType === 'multi_select') && options.length > 0) {
@@ -599,9 +614,11 @@ export class ZohoSyncService {
       }
     }
 
-    // Partial: never invent Last_Name; ensure Mobile present when we have phone
     if (mode === 'partial' && lead.phone && !payload.Mobile) {
       payload.Mobile = lead.phone;
+    }
+    if (mode === 'partial' && !lead.zohoContactId && !payload.Last_Name) {
+      payload.Last_Name = ZOHO_FALLBACK_LAST_NAME;
     }
 
     return payload;
@@ -663,15 +680,15 @@ export class ZohoSyncService {
       }
     }
 
-    if (!lastName) {
+    // Closed sigue pidiendo apellido real. Parcial crea igual con SIN APELLIDO.
+    if (mode === 'closed' && (!lastName || isZohoFallbackLastName(lastName))) {
       return {
         kind: 'review',
         reason: 'MISSING_LAST_NAME',
-        message: 'Cannot create Contact without Last_Name (WA profile has no surname)',
+        message: 'Closed sync requires a real Last_Name',
       };
     }
 
-    // Closed requires full readiness; partial can create with WA-derived name + phone
     if (mode === 'closed' && !LeadProfileService.isReadyForZoho({ ...lead, firstName, lastName })) {
       return {
         kind: 'review',
@@ -680,12 +697,15 @@ export class ZohoSyncService {
       };
     }
 
+    const lastNameForZoho =
+      mode === 'partial' ? resolveZohoLastName(lastName) : String(lastName).trim();
+
     const payload = await this.buildPayload(
-      { ...lead, firstName, lastName },
+      { ...lead, firstName, lastName: lastNameForZoho },
       params.tenantId,
       mode,
     );
-    if (!payload.Last_Name) payload.Last_Name = lastName;
+    if (!payload.Last_Name) payload.Last_Name = lastNameForZoho;
     if (!payload.First_Name && firstName) payload.First_Name = firstName;
     if (!payload.Mobile && phone) payload.Mobile = phone;
 

@@ -5,8 +5,11 @@
 import assert from 'assert';
 import {
   buildConversationNoteTitle,
+  isZohoFallbackLastName,
   normalizePhoneDigits,
   parseWhatsAppProfileName,
+  resolveZohoLastName,
+  ZOHO_FALLBACK_LAST_NAME,
   ZOHO_NOTE_MAX_CHARS,
   ZOHO_TAG_CERRADO,
   ZOHO_TAG_PARCIAL,
@@ -20,7 +23,12 @@ function run() {
   const one = parseWhatsAppProfileName('Juan');
   assert.ok(one);
   assert.strictEqual(one!.firstName, 'Juan');
-  assert.strictEqual(one!.lastName, null); // no create without surname
+  assert.strictEqual(one!.lastName, null);
+  assert.strictEqual(resolveZohoLastName(one!.lastName), ZOHO_FALLBACK_LAST_NAME);
+  assert.strictEqual(resolveZohoLastName(''), ZOHO_FALLBACK_LAST_NAME);
+  assert.strictEqual(resolveZohoLastName('  Pérez  '), 'Pérez');
+  assert.ok(isZohoFallbackLastName('SIN APELLIDO'));
+  assert.ok(!isZohoFallbackLastName('Pérez'));
 
   const two = parseWhatsAppProfileName('Juan Pérez');
   assert.ok(two);
